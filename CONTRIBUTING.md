@@ -128,11 +128,11 @@ The workflows use the built-in `GITHUB_TOKEN`, except `renovate`. Pushing images
 
 [Renovate](https://docs.renovatebot.com/) runs self-hosted from the `renovate` workflow, configured in [renovate.json](renovate.json). It covers Cargo, npm, the Dockerfile and Compose images, GitHub Actions, pre-commit hooks and mise, and opens:
 
-- new versions once they are three days old, on Monday mornings: one PR per ecosystem for minor and patch bumps, one PR per major, and one per group of packages released in lockstep;
+- new versions once they are three days old: one PR per ecosystem for minor and patch bumps, one PR per major, and one per group of packages released in lockstep;
 - a weekly lock file maintenance PR, which moves the transitive dependencies;
 - a security PR as soon as a Dependabot alert has a fix, labelled `security`.
 
-Bot PRs carry the `dependencies` label and are reviewed and merged by hand, like any other: nothing automerges. The [dependency dashboard](https://github.com/leroyguillaume/radinage/issues?q=is%3Aissue+in%3Atitle+%22Dependency+dashboard%22) issue lists every pending update, including the ones Renovate holds back.
+Bot PRs carry the `dependencies` and `renovate` labels and are reviewed and merged by hand, like any other: nothing automerges. The [dependency dashboard](https://github.com/leroyguillaume/radinage/issues?q=is%3Aissue+in%3Atitle+%22Dependency+dashboard%22) issue lists every pending update, including the ones Renovate holds back.
 
 The workflow authenticates with the `RENOVATE_TOKEN` secret, a fine-grained personal access token on this repository: PRs opened with `GITHUB_TOKEN` would not trigger CI. It needs read and write on contents, commit statuses, pull requests, issues (the dashboard) and workflows (to bump actions), and read on Dependabot alerts.
 
