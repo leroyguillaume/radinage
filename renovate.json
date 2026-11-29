@@ -180,7 +180,8 @@
       ]
     }
   ],
-  "prConcurrentLimit": 5,
+  "prConcurrentLimit": 0,
+  "prHourlyLimit": 0,
   "pre-commit": {
     "enabled": true
   },
