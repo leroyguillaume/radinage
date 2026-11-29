@@ -1,5 +1,8 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "addLabels": [
+    "renovate"
+  ],
   "dependencyDashboard": {
     "enabled": true,
     "title": "Dependency dashboard"
@@ -14,7 +17,10 @@
     "dependencies"
   ],
   "lockFileMaintenance": {
-    "enabled": true
+    "enabled": true,
+    "schedule": [
+      "on monday"
+    ]
   },
   "minimumReleaseAge": "3 days",
   "packageRules": [
@@ -185,9 +191,6 @@
   "pre-commit": {
     "enabled": true
   },
-  "schedule": [
-    "before 4am on monday"
-  ],
   "semanticCommits": "disabled",
   "timezone": "Europe/Paris",
   "vulnerabilityAlerts": {
