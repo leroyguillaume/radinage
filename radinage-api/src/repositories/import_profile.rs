@@ -2,7 +2,7 @@ use crate::{
     domain::import_profile::{ImportProfile, ImportProfileFields},
     error::{AppError, AppResult},
 };
-use sqlx::{PgPool, Row, postgres::PgRow};
+use sqlx::{AssertSqlSafe, PgPool, Row, postgres::PgRow};
 use uuid::Uuid;
 
 const COLUMNS: &str = "id, user_id, name, account_id, label_col, label_fallback_col, amount_col, date_col, date_format, skip_lines, \
@@ -120,10 +120,10 @@ fn map_name_conflict(e: sqlx::Error, name: &str) -> AppError {
 
 impl ImportProfileRepository for PgImportProfileRepository {
     async fn list(&self, user_id: Uuid) -> AppResult<Vec<ImportProfile>> {
-        let rows = sqlx::query(&format!(
+        let rows = sqlx::query(AssertSqlSafe(format!(
             "SELECT {COLUMNS} FROM import_profiles WHERE user_id = $1 \
              ORDER BY last_used_at DESC NULLS LAST, name"
-        ))
+        )))
         .bind(user_id)
         .fetch_all(&self.pool)
         .await?;
@@ -143,12 +143,12 @@ impl ImportProfileRepository for PgImportProfileRepository {
         user_id: Uuid,
         fields: &ImportProfileFields,
     ) -> AppResult<ImportProfile> {
-        let row = sqlx::query(&format!(
+        let row = sqlx::query(AssertSqlSafe(format!(
             "INSERT INTO import_profiles \
              (user_id, name, label_col, amount_col, date_col, date_format, skip_lines, \
              csv_delimiter, account_id, label_fallback_col) \
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING {COLUMNS}"
-        ))
+        )))
         .bind(user_id)
         .bind(&fields.name)
         .bind(to_db(fields.label_col)?)
@@ -171,12 +171,12 @@ impl ImportProfileRepository for PgImportProfileRepository {
         user_id: Uuid,
         fields: &ImportProfileFields,
     ) -> AppResult<Option<ImportProfile>> {
-        let row = sqlx::query(&format!(
+        let row = sqlx::query(AssertSqlSafe(format!(
             "UPDATE import_profiles SET name = $3, label_col = $4, amount_col = $5, \
              date_col = $6, date_format = $7, skip_lines = $8, csv_delimiter = $9, \
              account_id = $10, label_fallback_col = $11 \
              WHERE id = $1 AND user_id = $2 RETURNING {COLUMNS}"
-        ))
+        )))
         .bind(id)
         .bind(user_id)
         .bind(&fields.name)

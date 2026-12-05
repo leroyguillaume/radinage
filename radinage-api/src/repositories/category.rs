@@ -3,7 +3,7 @@ use crate::{
     domain::category::{Category, CategoryColor, CategoryFields, CategoryIcon, CategoryRule},
     error::{AppError, AppResult},
 };
-use sqlx::{PgConnection, PgPool, Row, postgres::PgRow};
+use sqlx::{AssertSqlSafe, PgConnection, PgPool, Row, postgres::PgRow};
 use std::collections::HashMap;
 use uuid::Uuid;
 
@@ -117,9 +117,9 @@ async fn insert_rules(
 
 impl CategoryRepository for PgCategoryRepository {
     async fn list(&self, user_id: Uuid) -> AppResult<Vec<Category>> {
-        let rows = sqlx::query(&format!(
+        let rows = sqlx::query(AssertSqlSafe(format!(
             "SELECT {COLUMNS} FROM categories WHERE user_id = $1 ORDER BY name"
-        ))
+        )))
         .bind(user_id)
         .fetch_all(&self.pool)
         .await?;
@@ -172,10 +172,10 @@ impl CategoryRepository for PgCategoryRepository {
 
     async fn create(&self, user_id: Uuid, fields: &CategoryFields) -> AppResult<Category> {
         let mut tx = self.pool.begin().await?;
-        let row = sqlx::query(&format!(
+        let row = sqlx::query(AssertSqlSafe(format!(
             "INSERT INTO categories (user_id, name, color, icon, net_totals) \
              VALUES ($1, $2, $3, $4, $5) RETURNING {COLUMNS}"
-        ))
+        )))
         .bind(user_id)
         .bind(&fields.name)
         .bind(fields.color.as_str())
@@ -197,10 +197,10 @@ impl CategoryRepository for PgCategoryRepository {
         fields: &CategoryFields,
     ) -> AppResult<Option<Category>> {
         let mut tx = self.pool.begin().await?;
-        let row = sqlx::query(&format!(
+        let row = sqlx::query(AssertSqlSafe(format!(
             "UPDATE categories SET name = $3, color = $4, icon = $5, net_totals = $6 \
              WHERE id = $1 AND user_id = $2 RETURNING {COLUMNS}"
-        ))
+        )))
         .bind(id)
         .bind(user_id)
         .bind(&fields.name)

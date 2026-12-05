@@ -12,7 +12,7 @@ use chrono::NaiveDate;
 use rust_decimal::Decimal;
 use schemars::JsonSchema;
 use serde::Deserialize;
-use sqlx::{PgPool, Row};
+use sqlx::{AssertSqlSafe, PgPool, Row};
 use std::collections::HashMap;
 use uuid::Uuid;
 
@@ -647,9 +647,9 @@ async fn attach_splits(pool: &PgPool, ops: &mut [Operation]) -> AppResult<()> {
 /// Make the operations `a` and `b` each other's transfer, without category nor budget link,
 /// undoing the pairings either had before.
 async fn link_halves(conn: &mut sqlx::PgConnection, a: Uuid, b: Uuid) -> AppResult<()> {
-    sqlx::query(&format!(
+    sqlx::query(AssertSqlSafe(format!(
         "{UNPAIR_TRANSFERS} WHERE o.transfer_operation_id IN ($1, $2) AND o.id NOT IN ($1, $2)"
-    ))
+    )))
     .bind(a)
     .bind(b)
     .execute(&mut *conn)
@@ -672,9 +672,9 @@ async fn link_halves(conn: &mut sqlx::PgConnection, a: Uuid, b: Uuid) -> AppResu
 
 impl OperationRepository for PgOperationRepository {
     async fn find_by_id(&self, id: Uuid, user_id: Uuid) -> AppResult<Operation> {
-        let row = sqlx::query(&format!(
+        let row = sqlx::query(AssertSqlSafe(format!(
             "SELECT {OPERATION_COLUMNS} FROM operations o WHERE o.id = $1 AND o.user_id = $2"
-        ))
+        )))
         .bind(id)
         .bind(user_id)
         .fetch_optional(&self.pool)
@@ -701,7 +701,7 @@ impl OperationRepository for PgOperationRepository {
             sort_col = params.sort.as_sql(),
             sort_dir = params.order.as_sql(),
         );
-        let rows = bind_list_filters(sqlx::query(&sql), user_id, params)
+        let rows = bind_list_filters(sqlx::query(AssertSqlSafe(sql)), user_id, params)
             .bind(params.limit)
             .bind(params.offset)
             .fetch_all(&self.pool)
@@ -715,7 +715,7 @@ impl OperationRepository for PgOperationRepository {
                     MAX({OPERATION_DATE}) AS last_date
              FROM operations o {filters}"
         );
-        let totals_row = bind_list_filters(sqlx::query(&totals_sql), user_id, params)
+        let totals_row = bind_list_filters(sqlx::query(AssertSqlSafe(totals_sql)), user_id, params)
             .fetch_one(&self.pool)
             .await?;
         let totals = OperationTotals {
@@ -843,17 +843,17 @@ impl OperationRepository for PgOperationRepository {
     async fn set_accounts(&self, ids: &[Uuid], user_id: Uuid, account_id: Uuid) -> AppResult<u64> {
         let mut tx = self.pool.begin().await?;
         // A transfer moved to another account no longer says where the money went.
-        sqlx::query(&format!(
+        sqlx::query(AssertSqlSafe(format!(
             "{UNPAIR_TRANSFERS} WHERE o.user_id = $2
                AND o.transfer_operation_id = ANY($1) AND o.id <> ALL($1)"
-        ))
+        )))
         .bind(ids)
         .bind(user_id)
         .execute(&mut *tx)
         .await?;
-        sqlx::query(&format!(
+        sqlx::query(AssertSqlSafe(format!(
             "{CLEAR_TRANSFERS} WHERE o.user_id = $2 AND o.id = ANY($1)"
-        ))
+        )))
         .bind(ids)
         .bind(user_id)
         .execute(&mut *tx)
@@ -872,7 +872,7 @@ impl OperationRepository for PgOperationRepository {
     }
 
     async fn set_auto_link(&self, op_id: Uuid, budget_id: Uuid) -> AppResult<()> {
-        sqlx::query(&format!(
+        sqlx::query(AssertSqlSafe(format!(
             "UPDATE operations o SET budget_link_type = 'auto', budget_link_id = $1
              WHERE o.id = $2
                AND NOT EXISTS (SELECT 1 FROM operation_splits WHERE operation_id = $2)
@@ -880,7 +880,7 @@ impl OperationRepository for PgOperationRepository {
                     OR EXISTS (SELECT 1 FROM budgets b
                                WHERE b.id = $1 AND {SAVINGS_BUDGET_OF_TRANSFER})
                        AND {TO_SAVINGS})"
-        ))
+        )))
         .bind(budget_id)
         .bind(op_id)
         .execute(&self.pool)
@@ -889,9 +889,9 @@ impl OperationRepository for PgOperationRepository {
     }
 
     async fn list_all_for_user(&self, user_id: Uuid) -> AppResult<Vec<Operation>> {
-        let rows = sqlx::query(&format!(
+        let rows = sqlx::query(AssertSqlSafe(format!(
             "SELECT {OPERATION_COLUMNS} FROM operations o WHERE o.user_id = $1"
-        ))
+        )))
         .bind(user_id)
         .fetch_all(&self.pool)
         .await?;
@@ -1053,14 +1053,14 @@ impl OperationRepository for PgOperationRepository {
                          AND b.budget_type = 'savings'
                          AND (b.account_id IS NULL OR b.account_id = $3))";
         let mut tx = self.pool.begin().await?;
-        sqlx::query(&format!(
+        sqlx::query(AssertSqlSafe(format!(
             "{UNPAIR_TRANSFERS} WHERE o.transfer_operation_id = $1 AND o.user_id = $2"
-        ))
+        )))
         .bind(id)
         .bind(user_id)
         .execute(&mut *tx)
         .await?;
-        let found = sqlx::query(&format!(
+        let found = sqlx::query(AssertSqlSafe(format!(
             "UPDATE operations o
              SET transfer_account_id = $3, transfer_rule_id = $4, transfer_operation_id = NULL,
                  category_id = NULL,
@@ -1069,7 +1069,7 @@ impl OperationRepository for PgOperationRepository {
                  budget_link_id = CASE WHEN {keeps_budget} THEN o.budget_link_id END
              WHERE o.id = $1 AND o.user_id = $2
                AND NOT EXISTS (SELECT 1 FROM operation_splits s WHERE s.operation_id = o.id)"
-        ))
+        )))
         .bind(id)
         .bind(user_id)
         .bind(account_id)
@@ -1083,7 +1083,7 @@ impl OperationRepository for PgOperationRepository {
     }
 
     async fn clear_transfer(&self, id: Uuid, user_id: Uuid) -> AppResult<bool> {
-        let row = sqlx::query(&format!(
+        let row = sqlx::query(AssertSqlSafe(format!(
             "WITH owned AS (SELECT id FROM operations WHERE id = $1 AND user_id = $2),
                   cleared AS (
                       {CLEAR_TRANSFERS}
@@ -1091,7 +1091,7 @@ impl OperationRepository for PgOperationRepository {
                          OR o.transfer_operation_id IN (SELECT id FROM owned)
                   )
              SELECT EXISTS(SELECT 1 FROM owned) AS found"
-        ))
+        )))
         .bind(id)
         .bind(user_id)
         .fetch_one(&self.pool)
@@ -1144,7 +1144,7 @@ impl OperationRepository for PgOperationRepository {
         month_start: NaiveDate,
         month_end: NaiveDate,
     ) -> AppResult<Vec<SummaryRow>> {
-        let rows = sqlx::query(&format!(
+        let rows = sqlx::query(AssertSqlSafe(format!(
             "SELECT o.account_id, o.amount, {OPERATION_DATE} AS accounting_date,
                     o.budget_link_type, o.budget_link_id AS budget_id, b.budget_type,
                     ta.kind AS transfer_account_kind
@@ -1165,7 +1165,7 @@ impl OperationRepository for PgOperationRepository {
              WHERE o.user_id = $1
                AND {SPLIT_DATE} BETWEEN $2 AND $3
                AND o.ignored = FALSE"
-        ))
+        )))
         .bind(user_id)
         .bind(month_start)
         .bind(month_end)
@@ -1194,7 +1194,7 @@ impl OperationRepository for PgOperationRepository {
         from: NaiveDate,
         to: NaiveDate,
     ) -> AppResult<Vec<CategoryTotal>> {
-        let rows = sqlx::query(&format!(
+        let rows = sqlx::query(AssertSqlSafe(format!(
             "WITH amounts AS (
                  SELECT o.amount, {OPERATION_CATEGORY} AS category_id
                  FROM operations o
@@ -1226,7 +1226,7 @@ impl OperationRepository for PgOperationRepository {
              LEFT JOIN categories c ON c.id = a.category_id
              GROUP BY a.category_id, c.net_totals
              ORDER BY expense, income DESC"
-        ))
+        )))
         .bind(user_id)
         .bind(from)
         .bind(to)
