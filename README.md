@@ -38,7 +38,7 @@ To run the stack with Docker Compose:
 To run the services from source:
 
 - [mise](https://mise.jdx.dev/installing-mise.html), which installs Rust, Node.js and Task at the versions in [mise.toml](mise.toml)
-- PostgreSQL 18, or Docker to run it
+- PostgreSQL 19, or Docker to run it
 
 ### Installation
 
@@ -131,6 +131,66 @@ Start the webapp; it serves on <http://localhost:5173> and proxies `/api` to the
 
 ```bash
 task run:webapp
+```
+
+#### Upgrading PostgreSQL
+
+The `postgres` image keeps each major version's data in its own directory of the Compose volume, `/var/lib/postgresql/<major>/docker`, and refuses to start while the previous major's directory is there. After a major bump of the image in [docker-compose.yaml](docker-compose.yaml), carry the data over with a dump and a restore, the API stopped.
+
+Set the previous major:
+
+```bash
+old=18
+```
+
+Stop PostgreSQL, and create its container if it does not exist:
+
+```bash
+docker compose stop postgres
+```
+
+```bash
+docker compose create postgres
+```
+
+Start the previous major on the same volume:
+
+```bash
+docker run -d --rm --name radinage-postgres-$old --volumes-from "$(docker compose ps -aq postgres)" postgres:$old
+```
+
+```bash
+until docker exec radinage-postgres-$old pg_isready -h localhost -q; do sleep 1; done
+```
+
+Dump the database, then stop it:
+
+```bash
+docker exec radinage-postgres-$old pg_dump -U radinage -Fc radinage > "${TMPDIR:-/tmp}/radinage.dump"
+```
+
+```bash
+docker stop radinage-postgres-$old
+```
+
+Delete the previous major's data:
+
+```bash
+docker run --rm --volumes-from "$(docker compose ps -aq postgres)" postgres:$old rm -rf /var/lib/postgresql/$old
+```
+
+Start the new major and restore the dump into it:
+
+```bash
+docker compose up -d postgres
+```
+
+```bash
+until docker compose exec postgres pg_isready -h localhost -q; do sleep 1; done
+```
+
+```bash
+docker compose exec -T postgres pg_restore -U radinage -d radinage < "${TMPDIR:-/tmp}/radinage.dump"
 ```
 
 ### Deployment
