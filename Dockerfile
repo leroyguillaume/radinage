@@ -74,7 +74,7 @@ RUN npm run build
 # =============================================================================
 # Target: radinage-api
 # =============================================================================
-FROM alpine:3.24 AS api
+FROM alpine:3.25 AS api
 
 ARG BUSYBOX_VERSION
 ARG BUSYBOX_BINSH_VERSION
