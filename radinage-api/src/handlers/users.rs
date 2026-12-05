@@ -1,6 +1,6 @@
 use crate::{
     AppState, auth,
-    auth::middleware::AuthUser,
+    auth::middleware::SessionUser,
     domain::user::UserRole,
     error::{AppError, AppResult},
     repositories::UserRepository,
@@ -46,7 +46,7 @@ fn build_invitation_link(webapp_url: &str, token: &str) -> String {
 
 pub async fn create_user<U: UserRepository, O, B, P, C, R, A>(
     State(state): State<AppState<U, O, B, P, C, R, A>>,
-    auth_user: AuthUser,
+    SessionUser(auth_user): SessionUser,
     Json(body): Json<CreateUserRequest>,
 ) -> AppResult<(StatusCode, Json<UserResponse>)> {
     auth_user.require_admin()?;
@@ -108,7 +108,7 @@ pub struct SearchUserEntry {
 
 pub async fn search_users<U: UserRepository, O, B, P, C, R, A>(
     State(state): State<AppState<U, O, B, P, C, R, A>>,
-    auth_user: AuthUser,
+    SessionUser(auth_user): SessionUser,
     Query(params): Query<SearchUsersParams>,
 ) -> AppResult<Json<Vec<SearchUserEntry>>> {
     auth_user.require_admin()?;
@@ -143,7 +143,7 @@ pub struct ResetPasswordResponse {
 
 pub async fn reset_password<U: UserRepository, O, B, P, C, R, A>(
     State(state): State<AppState<U, O, B, P, C, R, A>>,
-    auth_user: AuthUser,
+    SessionUser(auth_user): SessionUser,
     Json(body): Json<ResetPasswordRequest>,
 ) -> AppResult<Json<ResetPasswordResponse>> {
     auth_user.require_admin()?;
@@ -181,7 +181,7 @@ pub async fn reset_password<U: UserRepository, O, B, P, C, R, A>(
 
 pub async fn delete_user<U: UserRepository, O, B, P, C, R, A>(
     State(state): State<AppState<U, O, B, P, C, R, A>>,
-    auth_user: AuthUser,
+    SessionUser(auth_user): SessionUser,
     Path(id): Path<Uuid>,
 ) -> AppResult<StatusCode> {
     auth_user.require_admin()?;
@@ -211,7 +211,7 @@ pub struct ChangePasswordRequest {
 
 pub async fn change_password<U: UserRepository, O, B, P, C, R, A>(
     State(state): State<AppState<U, O, B, P, C, R, A>>,
-    auth_user: AuthUser,
+    SessionUser(auth_user): SessionUser,
     Json(body): Json<ChangePasswordRequest>,
 ) -> AppResult<StatusCode> {
     let current_hash = state.user_repo.find_password_hash(auth_user.id).await?;

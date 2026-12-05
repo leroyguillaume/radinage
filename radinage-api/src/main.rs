@@ -110,6 +110,7 @@ pub type ProdAppState = AppState<
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     let config = Config::parse();
+    config.validate().map_err(anyhow::Error::msg)?;
 
     let filter = EnvFilter::try_new(&config.log_filter).unwrap_or_default();
     let registry = tracing_subscriber::registry().with(filter);
@@ -211,6 +212,16 @@ where
             Tag {
                 name: "Users".to_string(),
                 description: Some("Manage user accounts. Only administrators can create new users.".to_string()),
+                ..Tag::default()
+            },
+            Tag {
+                name: "Access tokens".to_string(),
+                description: Some("Manage the long-lived tokens a user creates to reach the API without the webapp, from a script or an MCP client. A token is sent as a Bearer token like a session token, and starts with `rdn_`. A `read` token may only make `GET` requests (403 otherwise), a `readWrite` token any request. Whatever its access, a token is refused (403) the endpoints of this tag and of Users: only a session can manage users and tokens.".to_string()),
+                ..Tag::default()
+            },
+            Tag {
+                name: "Features".to_string(),
+                description: Some("Tell which optional features the deployment turns on.".to_string()),
                 ..Tag::default()
             },
             Tag {
@@ -339,6 +350,42 @@ where
                     .summary("Delete a user (admin only)")
                     .description("Permanently delete a user and all their data. Requires admin privileges. Cannot delete your own account.")
                     .id("deleteUser")
+            }),
+        )
+        // Access tokens
+        .api_route(
+            "/access-tokens",
+            get_with(handlers::access_tokens::list_access_tokens, |op| {
+                op.tag("Access tokens")
+                    .summary("List access tokens")
+                    .description("Retrieve the access tokens of the authenticated user, expired ones included, most recently created first. Never returns the tokens themselves, only their first characters.")
+                    .id("listAccessTokens")
+            })
+            .post_with(handlers::access_tokens::create_access_token, |op| {
+                op.tag("Access tokens")
+                    .summary("Create an access token")
+                    .description("Create a token with a name (trimmed, 1 to 100 characters), an access (`read` or `readWrite`) and an optional expiry in the future (400 otherwise). The response carries the token itself, which is never returned again. Returns 409 once the user has MAX_ACCESS_TOKENS_PER_USER tokens, expired ones included.")
+                    .id("createAccessToken")
+                    .response::<201, Json<handlers::access_tokens::CreatedAccessTokenResponse>>()
+            }),
+        )
+        .api_route(
+            "/access-tokens/{id}",
+            delete_with(handlers::access_tokens::delete_access_token, |op| {
+                op.tag("Access tokens")
+                    .summary("Revoke an access token")
+                    .description("Delete an access token: it is rejected from then on. Returns 404 if it does not exist or belongs to another user.")
+                    .id("deleteAccessToken")
+            }),
+        )
+        // Features
+        .api_route(
+            "/features",
+            get_with(handlers::features::get_features, |op| {
+                op.tag("Features")
+                    .summary("Get the enabled features")
+                    .description("Tell which optional features this deployment turns on: the MCP server and its URL, or null.")
+                    .id("getFeatures")
             }),
         )
         // Accounts
@@ -859,7 +906,7 @@ where
         ReferenceOr::Item(SecurityScheme::Http {
             scheme: "bearer".to_string(),
             bearer_format: None,
-            description: Some("Session token obtained from /auth/login".to_string()),
+            description: Some("Session token obtained from /auth/login, or access token created with /access-tokens".to_string()),
             extensions: Default::default(),
         }),
     );
@@ -954,6 +1001,9 @@ pub(crate) mod test_util {
             max_ignore_rules_per_user: 100,
             max_transfer_rules_per_user: 100,
             max_accounts_per_user: 20,
+            max_access_tokens_per_user: 20,
+            mcp_enabled: false,
+            mcp_url: None,
             root_path: String::new(),
             webapp_url: "http://localhost:5173".to_string(),
         }
@@ -1114,6 +1164,20 @@ pub(crate) mod test_util {
         )
     }
 
+    /// Build a test state with every repository empty and the given configuration.
+    pub fn make_test_state_with_config(config: Config) -> TestState {
+        AppState::new(
+            resolving_test_sessions(MockUserRepository::new()),
+            MockOperationRepository::new(),
+            MockBudgetRepository::new(),
+            MockImportProfileRepository::new(),
+            MockCategoryRepository::new(),
+            MockIgnoreRuleRepository::new(),
+            MockAccountRepository::new(),
+            config,
+        )
+    }
+
     /// Build an Axum router wired to mock repositories.
     /// This mirrors `build_router` but avoids `aide` schema generation.
     pub fn build_test_router(state: TestState) -> Router {
@@ -1132,6 +1196,17 @@ pub(crate) mod test_util {
                 routing::put(handlers::users::change_password),
             )
             .route("/users/{id}", routing::delete(handlers::users::delete_user))
+            // Access tokens
+            .route(
+                "/access-tokens",
+                routing::get(handlers::access_tokens::list_access_tokens)
+                    .post(handlers::access_tokens::create_access_token),
+            )
+            .route(
+                "/access-tokens/{id}",
+                routing::delete(handlers::access_tokens::delete_access_token),
+            )
+            .route("/features", routing::get(handlers::features::get_features))
             .route(
                 "/users/reset-password",
                 routing::post(handlers::users::reset_password),

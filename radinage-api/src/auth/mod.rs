@@ -34,9 +34,22 @@ pub fn generate_session_token() -> AppResult<String> {
     Ok(URL_SAFE_NO_PAD.encode(bytes))
 }
 
-/// The SHA-256 digest under which a session token is stored and looked up.
+/// The SHA-256 digest under which a session or access token is stored and looked up.
 pub fn hash_session_token(token: &str) -> Vec<u8> {
     Sha256::digest(token.as_bytes()).to_vec()
+}
+
+/// What every access token starts with, telling it apart from a session token.
+pub const ACCESS_TOKEN_PREFIX: &str = "rdn_";
+
+/// Characters of an access token kept in clear to tell tokens apart: the prefix and 8 more.
+const ACCESS_TOKEN_SHOWN_LEN: usize = ACCESS_TOKEN_PREFIX.len() + 8;
+
+/// A new access token, and the first characters of it that are stored in clear.
+pub fn generate_access_token() -> AppResult<(String, String)> {
+    let token = format!("{ACCESS_TOKEN_PREFIX}{}", generate_session_token()?);
+    let shown = token[..ACCESS_TOKEN_SHOWN_LEN].to_string();
+    Ok((token, shown))
 }
 
 /// Open a session for a user and return its token, which only the caller ever sees.
@@ -89,6 +102,15 @@ mod tests {
         let token = generate_session_token().unwrap();
         assert_eq!(URL_SAFE_NO_PAD.decode(&token).unwrap().len(), 32);
         assert_ne!(token, generate_session_token().unwrap());
+    }
+
+    #[test]
+    fn access_token_is_a_prefixed_session_token_shown_by_its_start() {
+        let (token, shown) = generate_access_token().unwrap();
+        let random = token.strip_prefix(ACCESS_TOKEN_PREFIX).unwrap();
+        assert_eq!(URL_SAFE_NO_PAD.decode(random).unwrap().len(), 32);
+        assert_eq!(shown.len(), 12);
+        assert!(token.starts_with(&shown));
     }
 
     #[test]

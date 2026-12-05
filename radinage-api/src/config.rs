@@ -64,6 +64,19 @@ pub struct Config {
     #[arg(long, env = "MAX_ACCOUNTS_PER_USER", default_value_t = 20)]
     pub max_accounts_per_user: u32,
 
+    /// Maximum number of access tokens a single user can create, expired ones included.
+    #[arg(long, env = "MAX_ACCESS_TOKENS_PER_USER", default_value_t = 20)]
+    pub max_access_tokens_per_user: u32,
+
+    /// Show the MCP page in the webapp, explaining how to reach the API from an MCP client.
+    /// Requires `--mcp-url`.
+    #[arg(long, env = "MCP_ENABLED", default_value_t = false)]
+    pub mcp_enabled: bool,
+
+    /// Public URL of the MCP server clients connect to (e.g. "https://mcp.example.com/mcp").
+    #[arg(long, env = "MCP_URL")]
+    pub mcp_url: Option<String>,
+
     /// Root path prefix for all API routes (e.g. "api/v1"). Empty by default.
     /// A leading "/" is stripped automatically.
     #[arg(long, env = "ROOT_PATH", default_value = "")]
@@ -76,6 +89,25 @@ pub struct Config {
 }
 
 impl Config {
+    /// Fail on settings that only make sense together.
+    ///
+    /// # Errors
+    ///
+    /// When MCP is enabled without its URL.
+    pub fn validate(&self) -> Result<(), String> {
+        if self.mcp_enabled && self.mcp_url.as_deref().is_none_or(str::is_empty) {
+            return Err("MCP_URL is required when MCP_ENABLED is set".to_string());
+        }
+        Ok(())
+    }
+
+    /// The URL of the MCP server, when the MCP feature is enabled.
+    pub fn mcp_url(&self) -> Option<&str> {
+        self.mcp_url
+            .as_deref()
+            .filter(|url| self.mcp_enabled && !url.is_empty())
+    }
+
     pub fn session_lifetime(&self) -> Duration {
         Duration::from_secs(self.session_lifetime_secs)
     }
@@ -93,5 +125,31 @@ impl Config {
         } else {
             Some(format!("/{trimmed}"))
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::test_util::make_test_config;
+
+    #[test]
+    fn mcp_url_is_given_only_when_mcp_is_enabled() {
+        let mut config = make_test_config();
+        config.mcp_url = Some("https://mcp.example.com/mcp".to_string());
+        assert_eq!(config.mcp_url(), None);
+
+        config.mcp_enabled = true;
+        assert_eq!(config.mcp_url(), Some("https://mcp.example.com/mcp"));
+        assert_eq!(config.validate(), Ok(()));
+    }
+
+    #[test]
+    fn enabling_mcp_requires_its_url() {
+        let mut config = make_test_config();
+        config.mcp_enabled = true;
+        assert!(config.validate().is_err());
+
+        config.mcp_url = Some(String::new());
+        assert!(config.validate().is_err());
     }
 }
