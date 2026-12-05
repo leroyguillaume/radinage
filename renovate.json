@@ -191,6 +191,27 @@
       ]
     },
     {
+      "description": "mise bumps Rust and Node.js only to a version their official image ships, so the group's PR moves mise.toml and the Dockerfile together; the bare version in mise.toml only matches the image's suffix-less tags",
+      "matchDepNames": [
+        "rust",
+        "node"
+      ],
+      "matchManagers": [
+        "mise"
+      ],
+      "overrideDatasource": "docker",
+      "overridePackageName": "{{depName}}",
+      "versioning": "docker"
+    },
+    {
+      "description": "Docker Hub's anonymous API gives no release dates for the rust and node images (over 1000 tags), so minimumReleaseAge would hold them forever; the image's own publication, days after the upstream release, is the delay",
+      "matchDepNames": [
+        "rust",
+        "node"
+      ],
+      "minimumReleaseAge": null
+    },
+    {
       "commitMessagePrefix": "docker:",
       "description": "The tests' PostgreSQL service in CI runs the same version as the Compose file",
       "groupName": "postgres",
