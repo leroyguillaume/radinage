@@ -50,7 +50,7 @@ repos:
       - id: actionlint
 
   - repo: https://github.com/renovatebot/pre-commit-hooks
-    rev: 2e8cd818ce7a87787b0131e44ca5985b68016501  # frozen: 45.12.1
+    rev: 357c5ceb112461fcaf9a261859afd767f0a450b7  # frozen: 45.15.3
     hooks:
       - id: renovate-config-validator
         args:
@@ -58,7 +58,7 @@ repos:
           - --no-global
 
   - repo: https://github.com/sqlfluff/sqlfluff
-    rev: 4.5.0
+    rev: 4.6.0
     hooks:
       - id: sqlfluff-lint
         # sqlx::migrate! checksums every migration it has applied: reformatting
