@@ -16,6 +16,7 @@ import { Route as AdminRouteImport } from './routes/admin'
 import { Route as BudgetsRouteImport } from './routes/budgets'
 import { Route as CategoriesRouteImport } from './routes/categories'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as McpRouteImport } from './routes/mcp'
 import { Route as OperationsRouteImport } from './routes/operations'
 import { Route as SearchRouteImport } from './routes/search'
 import { Route as SettingsRouteImport } from './routes/settings'
@@ -57,6 +58,11 @@ const CategoriesRoute = CategoriesRouteImport.update({
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const McpRoute = McpRouteImport.update({
+  id: '/mcp',
+  path: '/mcp',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OperationsRoute = OperationsRouteImport.update({
@@ -103,6 +109,7 @@ export interface FileRoutesByFullPath {
   '/budgets': typeof BudgetsRoute
   '/categories': typeof CategoriesRoute
   '/login': typeof LoginRoute
+  '/mcp': typeof McpRoute
   '/operations': typeof OperationsRoute
   '/search': typeof SearchRoute
   '/settings': typeof SettingsRoute
@@ -119,6 +126,7 @@ export interface FileRoutesByTo {
   '/budgets': typeof BudgetsRoute
   '/categories': typeof CategoriesRoute
   '/login': typeof LoginRoute
+  '/mcp': typeof McpRoute
   '/operations': typeof OperationsRoute
   '/search': typeof SearchRoute
   '/settings': typeof SettingsRoute
@@ -136,6 +144,7 @@ export interface FileRoutesById {
   '/budgets': typeof BudgetsRoute
   '/categories': typeof CategoriesRoute
   '/login': typeof LoginRoute
+  '/mcp': typeof McpRoute
   '/operations': typeof OperationsRoute
   '/search': typeof SearchRoute
   '/settings': typeof SettingsRoute
@@ -154,6 +163,7 @@ export interface FileRouteTypes {
     | '/budgets'
     | '/categories'
     | '/login'
+    | '/mcp'
     | '/operations'
     | '/search'
     | '/settings'
@@ -170,6 +180,7 @@ export interface FileRouteTypes {
     | '/budgets'
     | '/categories'
     | '/login'
+    | '/mcp'
     | '/operations'
     | '/search'
     | '/settings'
@@ -186,6 +197,7 @@ export interface FileRouteTypes {
     | '/budgets'
     | '/categories'
     | '/login'
+    | '/mcp'
     | '/operations'
     | '/search'
     | '/settings'
@@ -203,6 +215,7 @@ export interface RootRouteChildren {
   BudgetsRoute: typeof BudgetsRoute
   CategoriesRoute: typeof CategoriesRoute
   LoginRoute: typeof LoginRoute
+  McpRoute: typeof McpRoute
   OperationsRoute: typeof OperationsRoute
   SearchRoute: typeof SearchRoute
   SettingsRoute: typeof SettingsRoute
@@ -261,6 +274,13 @@ declare module '@tanstack/react-router' {
       path: '/login'
       fullPath: '/login'
       preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/mcp': {
+      id: '/mcp'
+      path: '/mcp'
+      fullPath: '/mcp'
+      preLoaderRoute: typeof McpRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/operations': {
@@ -323,6 +343,7 @@ const rootRouteChildren: RootRouteChildren = {
   BudgetsRoute: BudgetsRoute,
   CategoriesRoute: CategoriesRoute,
   LoginRoute: LoginRoute,
+  McpRoute: McpRoute,
   OperationsRoute: OperationsRoute,
   SearchRoute: SearchRoute,
   SettingsRoute: SettingsRoute,

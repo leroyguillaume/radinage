@@ -615,7 +615,8 @@
 		"groups": {
 			"tracking": "Tracking",
 			"organize": "Organize"
-		}
+		},
+		"mcp": "MCP"
 	},
 	"auth": {
 		"features": {
@@ -999,5 +1000,75 @@
 		"message": "Reload to use the latest version of Radinage.",
 		"reload": "Reload",
 		"dismiss": "Later"
+	},
+	"accessTokens": {
+		"title": "Access tokens",
+		"description": "To reach the API from a script or an AI.",
+		"mcpLink": "Use with MCP",
+		"add": "New token",
+		"empty": "No tokens",
+		"fetchError": "Could not load the tokens",
+		"revoke": "Revoke {{name}}",
+		"confirmRevoke": "Revoke “{{name}}”? Clients using it lose access.",
+		"revokeAction": "Revoke",
+		"revokeError": "Could not revoke the token",
+		"access": {
+			"read": "Read only",
+			"readWrite": "Read and write"
+		},
+		"usedAgo": "Used {{ago}}",
+		"usedOn": "Used on {{date}}",
+		"neverUsed": "Never used",
+		"expiresOn": "Expires on {{date}}",
+		"noExpiry": "No expiry",
+		"expired": "Expired",
+		"form": {
+			"title": "New token",
+			"name": "Name",
+			"namePlaceholder": "E.g. Claude Code — MacBook",
+			"expiresAt": "Expiry",
+			"noExpiry": "No expiry",
+			"access": "Access",
+			"readWriteHint": "“Read and write”: the AI can also create, edit and delete.",
+			"error": "Could not create the token",
+			"limit": "Token limit reached. Revoke one to create another."
+		},
+		"created": {
+			"title": "Token created",
+			"warning": "Copy it now: it will not be shown again.",
+			"copy": "Copy",
+			"copied": "Copied",
+			"configure": "Set up a client"
+		}
+	},
+	"mcp": {
+		"title": "MCP",
+		"subtitle": "Query your accounts from an AI.",
+		"serverUrl": "Server URL",
+		"copy": "Copy",
+		"copied": "Copied",
+		"tokenStep": "Create a token",
+		"noActiveTokens": "No active tokens.",
+		"activeTokens_one": "{{count}} active token.",
+		"activeTokens_other": "{{count}} active tokens.",
+		"manageTokens": "Manage tokens",
+		"clientStep": "Set up your client",
+		"clients": {
+			"claudeCode": "Claude Code",
+			"claudeDesktop": "Claude Desktop",
+			"other": "Other client"
+		},
+		"desktopHint": "In claude_desktop_config.json. Requires Node.js.",
+		"transport": "Transport",
+		"url": "URL",
+		"header": "Header",
+		"tokenPlaceholder": "<your-token>",
+		"askStep": "Ask your questions",
+		"examples": {
+			"groceries": "How much did I spend on groceries over the last three months?",
+			"budgets": "Which budgets am I over this year?",
+			"categories": "Compare my spending by category with last year."
+		},
+		"footer": "The AI has the token's access: read only, or read and write. To cut it off, revoke the token. claude.ai (web and mobile) is not supported."
 	}
 }

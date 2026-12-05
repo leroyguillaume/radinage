@@ -1,4 +1,5 @@
 import { MantineProvider } from "@mantine/core";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
 	createMemoryHistory,
 	createRootRoute,
@@ -29,6 +30,7 @@ function renderLayout(path: string) {
 		"/categories",
 		"/settings",
 		"/admin",
+		"/mcp",
 	].map((p) =>
 		createRoute({
 			getParentRoute: () => rootRoute,
@@ -41,10 +43,28 @@ function renderLayout(path: string) {
 		routeTree: rootRoute,
 		history: createMemoryHistory({ initialEntries: [path] }),
 	});
+	const queryClient = new QueryClient({
+		defaultOptions: { queries: { retry: false } },
+	});
 	return render(
-		<MantineProvider theme={theme}>
-			<RouterProvider router={router} />
-		</MantineProvider>,
+		<QueryClientProvider client={queryClient}>
+			<MantineProvider theme={theme}>
+				<RouterProvider router={router} />
+			</MantineProvider>
+		</QueryClientProvider>,
+	);
+}
+
+/** Answer `/features` with the MCP feature on or off, and any other call with nothing. */
+function serveFeatures(mcp: boolean) {
+	const body = { mcp: mcp ? { url: "https://mcp.example.com/mcp" } : null };
+	vi.stubGlobal(
+		"fetch",
+		vi.fn(async (url: string) =>
+			url.endsWith("/features")
+				? Response.json(body)
+				: new Response(null, { status: 204 }),
+		),
 	);
 }
 
@@ -68,6 +88,7 @@ function hrefs(container: HTMLElement): (string | null)[] {
 
 beforeEach(async () => {
 	await i18n.changeLanguage("fr");
+	serveFeatures(false);
 });
 
 afterEach(() => {
@@ -245,6 +266,38 @@ describe("RootLayout", () => {
 			expect(link).toHaveAccessibleName();
 		}
 		expect(localStorage.getItem("nav_collapsed")).toBe("true");
+	});
+
+	it("offers the MCP page only when the deployment enables it", async () => {
+		signIn("user");
+		const { unmount } = renderLayout("/summary");
+		await screen.findByText("page /summary");
+		expect(screen.queryByRole("link", { name: "MCP" })).toBeNull();
+		unmount();
+
+		serveFeatures(true);
+		renderLayout("/summary");
+		expect(await screen.findByRole("link", { name: "MCP" })).toHaveAttribute(
+			"href",
+			"/mcp",
+		);
+	});
+
+	it("keeps the MCP page out of the phone menu", async () => {
+		setViewportWidth(PHONE_WIDTH);
+		serveFeatures(true);
+		signIn("user");
+		renderLayout("/summary");
+		await screen.findByText("page /summary");
+
+		await userEvent
+			.setup()
+			.click(within(tabBar()).getByRole("button", { name: "Menu" }));
+		const drawer = await screen.findByRole("dialog");
+		expect(
+			await within(drawer).findByRole("link", { name: "Paramètres" }),
+		).toBeInTheDocument();
+		expect(within(drawer).queryByRole("link", { name: "MCP" })).toBeNull();
 	});
 
 	it("hides the navigation when signed out", async () => {

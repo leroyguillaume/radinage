@@ -15,6 +15,8 @@ import {
 } from "@/lib/operation-search";
 import { canPair, pairingWindow } from "@/lib/transfers";
 import type {
+	AccessTokenRequest,
+	AccessTokenResponse,
 	AccountBalance,
 	AccountRequest,
 	AccountResponse,
@@ -30,9 +32,11 @@ import type {
 	CategoryRequest,
 	CategoryResponse,
 	CategorySummaryResponse,
+	CreatedAccessTokenResponse,
 	CreateUserResponse,
 	CsvDelimiter,
 	ExportDataResponse,
+	FeaturesResponse,
 	ForecastMonthBreakdown,
 	ForecastResponse,
 	IgnoreRuleRequest,
@@ -54,6 +58,7 @@ import type {
 	TransferRuleResponse,
 	YearMonth,
 } from "@/lib/types";
+import { useAuthStore } from "@/stores/auth";
 
 export function useMonthlyOperations(
 	year: number,
@@ -640,6 +645,52 @@ export function useDeleteBudget() {
 		mutationFn: (id: string) =>
 			apiFetch<void>(`/budgets/${id}`, { method: "DELETE" }),
 		onSuccess: invalidate,
+	});
+}
+
+/** What the deployment turns on; it does not change while the app runs. */
+export function useFeatures() {
+	const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+	return useQuery({
+		queryKey: ["features"],
+		queryFn: () => apiFetch<FeaturesResponse>("/features"),
+		enabled: isAuthenticated,
+		staleTime: Number.POSITIVE_INFINITY,
+	});
+}
+
+const accessTokensKey = ["access-tokens"];
+
+/** Access tokens, most recently created first. */
+export function useAccessTokens() {
+	return useQuery({
+		queryKey: accessTokensKey,
+		queryFn: () => apiFetch<AccessTokenResponse[]>("/access-tokens"),
+	});
+}
+
+export function useCreateAccessToken() {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: (body: AccessTokenRequest) =>
+			apiFetch<CreatedAccessTokenResponse>("/access-tokens", {
+				method: "POST",
+				body: JSON.stringify(body),
+			}),
+		onSuccess: () => {
+			queryClient.invalidateQueries({ queryKey: accessTokensKey });
+		},
+	});
+}
+
+export function useDeleteAccessToken() {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: (id: string) =>
+			apiFetch<void>(`/access-tokens/${id}`, { method: "DELETE" }),
+		onSuccess: () => {
+			queryClient.invalidateQueries({ queryKey: accessTokensKey });
+		},
 	});
 }
 

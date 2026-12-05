@@ -592,3 +592,36 @@ export type CategoryRequest = Omit<CategoryResponse, "id" | "createdAt">;
 
 /** What a category looks like, independently of its name. */
 export type CategoryLook = Pick<CategoryResponse, "color" | "icon">;
+
+/** What a request made with an access token may do. */
+export type TokenAccess = "read" | "readWrite";
+
+/** A token to reach the API without the webapp; the token itself is only shown once. */
+export interface AccessTokenResponse {
+	id: string;
+	name: string;
+	/** First characters of the token, to recognize it. */
+	prefix: string;
+	access: TokenAccess;
+	/** Null for a token that never expires. */
+	expiresAt: string | null;
+	lastUsedAt: string | null;
+	createdAt: string;
+}
+
+export type AccessTokenRequest = Pick<
+	AccessTokenResponse,
+	"name" | "access" | "expiresAt"
+>;
+
+export interface CreatedAccessTokenResponse {
+	accessToken: AccessTokenResponse;
+	/** Returned by the creation only, never again. */
+	token: string;
+}
+
+/** Optional features the deployment turns on. */
+export interface FeaturesResponse {
+	/** Null when the MCP feature is off. */
+	mcp: { url: string } | null;
+}

@@ -615,7 +615,8 @@
 		"groups": {
 			"tracking": "Suivi",
 			"organize": "Organisation"
-		}
+		},
+		"mcp": "MCP"
 	},
 	"auth": {
 		"features": {
@@ -999,5 +1000,75 @@
 		"message": "Recharge pour utiliser la dernière version de Radinage.",
 		"reload": "Recharger",
 		"dismiss": "Plus tard"
+	},
+	"accessTokens": {
+		"title": "Tokens d'accès",
+		"description": "Pour accéder à l'API depuis un script ou une IA.",
+		"mcpLink": "Utiliser avec MCP",
+		"add": "Nouveau token",
+		"empty": "Aucun token",
+		"fetchError": "Impossible de charger les tokens",
+		"revoke": "Révoquer {{name}}",
+		"confirmRevoke": "Révoquer « {{name}} » ? Les clients qui l'utilisent perdent l'accès.",
+		"revokeAction": "Révoquer",
+		"revokeError": "Impossible de révoquer le token",
+		"access": {
+			"read": "Lecture seule",
+			"readWrite": "Lecture et écriture"
+		},
+		"usedAgo": "Utilisé {{ago}}",
+		"usedOn": "Utilisé le {{date}}",
+		"neverUsed": "Jamais utilisé",
+		"expiresOn": "Expire le {{date}}",
+		"noExpiry": "Sans expiration",
+		"expired": "Expiré",
+		"form": {
+			"title": "Nouveau token",
+			"name": "Nom",
+			"namePlaceholder": "Ex. : Claude Code — MacBook",
+			"expiresAt": "Expiration",
+			"noExpiry": "Sans expiration",
+			"access": "Accès",
+			"readWriteHint": "« Lecture et écriture » : l'IA peut aussi créer, modifier et supprimer.",
+			"error": "Impossible de créer le token",
+			"limit": "Nombre maximum de tokens atteint. Révoques-en un pour en créer un autre."
+		},
+		"created": {
+			"title": "Token créé",
+			"warning": "Copie-le maintenant : il ne sera plus affiché.",
+			"copy": "Copier",
+			"copied": "Copié",
+			"configure": "Configurer un client"
+		}
+	},
+	"mcp": {
+		"title": "MCP",
+		"subtitle": "Interroge tes comptes depuis une IA.",
+		"serverUrl": "Adresse du serveur",
+		"copy": "Copier",
+		"copied": "Copié",
+		"tokenStep": "Crée un token",
+		"noActiveTokens": "Aucun token actif.",
+		"activeTokens_one": "{{count}} token actif.",
+		"activeTokens_other": "{{count}} tokens actifs.",
+		"manageTokens": "Gérer les tokens",
+		"clientStep": "Configure ton client",
+		"clients": {
+			"claudeCode": "Claude Code",
+			"claudeDesktop": "Claude Desktop",
+			"other": "Autre client"
+		},
+		"desktopHint": "Dans claude_desktop_config.json. Nécessite Node.js.",
+		"transport": "Transport",
+		"url": "URL",
+		"header": "En-tête",
+		"tokenPlaceholder": "<ton-token>",
+		"askStep": "Pose tes questions",
+		"examples": {
+			"groceries": "Combien j'ai dépensé en courses ces trois derniers mois ?",
+			"budgets": "Quels budgets je dépasse cette année ?",
+			"categories": "Compare mes dépenses par catégorie avec l'an dernier."
+		},
+		"footer": "L'IA a l'accès du token : lecture seule, ou lecture et écriture. Pour le couper, révoque le token. claude.ai (web et mobile) n'est pas pris en charge."
 	}
 }
