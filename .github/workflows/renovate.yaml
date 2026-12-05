@@ -27,7 +27,7 @@ concurrency:
 jobs:
   renovate:
     name: renovate
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - name: run Renovate
         uses: renovatebot/github-action@6ade2f452bcca36cb9f578a9ca21cb1f16894fa5 # v48.0.1

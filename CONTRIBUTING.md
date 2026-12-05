@@ -92,7 +92,7 @@ pre-commit run cargo-clippy --all-files
 | `hadolint`, `trivy-dockerfile` | [Dockerfile](Dockerfile) lint and misconfigurations | edit the Dockerfile |
 | `trivy-chart` | misconfigurations in the rendered chart; [.trivy/](.trivy/) and [.trivyignore](.trivyignore) hold its configuration | edit the chart |
 | `helm-lint`, `helm-docs` | the chart lints, and its README matches `values.yaml` | edit the chart; `helm-docs` regenerates the README |
-| `actionlint` | GitHub workflows | edit the workflow |
+| `actionlint` | GitHub workflows; runner labels it does not know are declared in [.github/actionlint.yaml](.github/actionlint.yaml) | edit the workflow |
 | `renovate-config-validator` | [renovate.json](renovate.json) is valid and uses no renamed option | `npx --package renovate renovate-config-validator --migrate` rewrites a stale key |
 | `shellcheck` | shell scripts | edit the script |
 | `sqlfluff-lint` | new SQL migrations, configured in [.sqlfluff](.sqlfluff) | `sqlfluff fix <file>` |
@@ -126,7 +126,7 @@ The workflows use the built-in `GITHUB_TOKEN`, except `renovate`. Pushing images
 
 ### Dependency updates
 
-[Renovate](https://docs.renovatebot.com/) runs self-hosted from the `renovate` workflow, configured in [renovate.json](renovate.json). It covers Cargo, npm, the Dockerfile and Compose images, the Alpine packages pinned in the Dockerfile, GitHub Actions, pre-commit hooks and mise, and opens:
+[Renovate](https://docs.renovatebot.com/) runs self-hosted from the `renovate` workflow, configured in [renovate.json](renovate.json). It covers Cargo, npm, the Dockerfile and Compose images, the Alpine packages pinned in the Dockerfile, GitHub Actions and runners (the build matrix's included), pre-commit hooks and mise, and opens:
 
 - new versions once they are three days old: one PR per ecosystem for minor and patch bumps, one PR per major, and one per group of packages released in lockstep;
 - a weekly lock file maintenance PR, which moves the transitive dependencies;

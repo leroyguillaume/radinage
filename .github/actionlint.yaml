@@ -1,0 +1,6 @@
+# actionlint 1.7.12 rejects GitHub's ubuntu-26.04 labels as unknown
+# (https://github.com/rhysd/actionlint/issues/682); declaring them here lifts that.
+self-hosted-runner:
+  labels:
+    - ubuntu-26.04
+    - ubuntu-26.04-arm

@@ -6,6 +6,20 @@
   "constraints": {
     "npm": "^11"
   },
+  "customManagers": [
+    {
+      "customType": "regex",
+      "datasourceTemplate": "github-runners",
+      "depTypeTemplate": "github-runner",
+      "description": "Runner labels in a workflow's build matrix, which the github-actions manager misses as it reads `runs-on` only, e.g. `runner: ubuntu-24.04-arm`",
+      "managerFilePatterns": [
+        "/^\\.github/workflows/[^/]+\\.ya?ml$/"
+      ],
+      "matchStrings": [
+        "runner: (?<depName>ubuntu)-(?<currentValue>\\S+)"
+      ]
+    }
+  ],
   "dependencyDashboard": {
     "enabled": true,
     "title": "Dependency dashboard"
@@ -74,6 +88,13 @@
         "github-actions",
         "pre-commit",
         "mise"
+      ]
+    },
+    {
+      "commitMessagePrefix": "ci:",
+      "description": "GitHub-hosted runners, in `runs-on` and in the build matrix",
+      "matchDatasources": [
+        "github-runners"
       ]
     },
     {
