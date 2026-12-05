@@ -1,0 +1,6 @@
+dependencies:
+- name: oas2mcp
+  repository: oci://ghcr.io/therealm-tech/charts
+  version: 1.2.0
+digest: sha256:e6a19db73ba9d348c9547981e64fe1bc69793c89918f2764f25620bbd23c5f02
+generated: "2026-12-05T12:59:22.083145+01:00"

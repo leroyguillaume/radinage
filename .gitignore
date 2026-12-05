@@ -26,3 +26,6 @@ mise.local.lock
 
 # Task
 .task/
+
+# Helm dependencies
+helm/*/charts/

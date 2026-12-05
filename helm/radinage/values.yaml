@@ -145,6 +145,12 @@ apps:
     webappUrl: ""
     # -- (string) Allowed CORS origins (comma-separated)
     corsOrigins: ""
+    # -- (object) MCP integration. Independent of `oas2mcp.enabled`: the API only advertises the server, which can be deployed elsewhere
+    mcp:
+      # -- (bool) Turn on the API's MCP feature flag (`MCP_ENABLED`)
+      enabled: false
+      # -- (string) Public URL of the MCP endpoint (`MCP_URL`), e.g. `https://mcp.radinage.example.com/mcp`. Required when `enabled` is true
+      url: ""
     # -- (object) Existing Secret holding the database connection string
     databaseSecret:
       # -- (string) Secret name
@@ -336,3 +342,27 @@ apps:
 
     # -- (object) Webapp autoscaling — override `global.autoscaling`
     autoscaling: {}
+
+# -- (object) [oas2mcp](https://github.com/therealm-tech/oas2mcp) subchart, which exposes the API as an MCP server. Independent of `apps.api.mcp.enabled`. Its own values live under `oas2mcp.oas2mcp`
+oas2mcp:
+  # -- (bool) Deploy oas2mcp
+  enabled: false
+  oas2mcp:
+    # -- (object) OpenAPI document served as MCP tools
+    openapi:
+      # -- (string) URL of the API's OpenAPI document. Not templated: the default assumes a release named `radinage`, the default API port and the default `apps.api.rootPath`
+      url: http://radinage-api:3000/api/openapi.json
+    # -- (string) Upstream base URL tool calls are sent to. The document's `servers` is a relative path, so it is set explicitly; same release-name, port and `rootPath` assumptions as `openapi.url`
+    baseUrl: http://radinage-api:3000/api
+    # -- (object) Upstream API settings
+    upstream:
+      # -- (list) Request headers of the MCP client forwarded to the API, so each caller acts with its own access token
+      forwardHeaders:
+        - Authorization
+    # -- (object) Filters on the operations exposed as tools
+    operations:
+      # -- (list) Operation tags that are not exposed as tools
+      excludeTags:
+        - Auth
+        - Users
+        - Access tokens

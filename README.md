@@ -155,6 +155,8 @@ kubectl create secret generic radinage-db --from-literal=url='postgresql://USER:
 helm install radinage oci://ghcr.io/leroyguillaume/charts/radinage --version 1.9.0 --set global.domain=radinage.example.com
 ```
 
+The chart can also deploy [oas2mcp](https://github.com/therealm-tech/oas2mcp), which exposes the API as an MCP server: set `oas2mcp.enabled=true` and give it an ingress through `oas2mcp.oas2mcp.ingress.*`. Its defaults assume a release named `radinage`. Separately, `apps.api.mcp.enabled=true` and `apps.api.mcp.url` turn on the API's MCP feature and tell it the server's public URL; the two settings do not depend on each other.
+
 Every chart value is documented in [helm/radinage/README.md](helm/radinage/README.md).
 
 ## Contributing

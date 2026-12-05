@@ -64,6 +64,12 @@ spec:
               value: {{ include "radinage.webappUrl" $ | quote }}
             - name: CORS_ORIGINS
               value: {{ $app.corsOrigins | quote }}
+            - name: MCP_ENABLED
+              value: {{ $app.mcp.enabled | quote }}
+            {{- if or $app.mcp.url $app.mcp.enabled }}
+            - name: MCP_URL
+              value: {{ required "apps.api.mcp.url is required when apps.api.mcp.enabled is true" $app.mcp.url | quote }}
+            {{- end }}
             {{- with $app.extraEnv }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
