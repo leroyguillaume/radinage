@@ -8,19 +8,24 @@ steps live in the [README](README.md); contributor tooling lives in
 
 Radinage is two processes in front of one PostgreSQL database. The REST API
 owns every rule and every byte of data; the web app is its client, for humans
-in a browser. The web app never talks to the database and holds no business
+in a browser. An optional third, oas2mcp, serves the same API to AI assistants
+over MCP. The web app never talks to the database and holds no business
 logic the API does not enforce. Decisions that reshaped the system are recorded
 in [docs/adr/](docs/adr/).
 
 ```mermaid
 flowchart LR
     browser["Browser"]
+    client["MCP client"]
     webapp["radinage-webapp<br/>(nginx + SPA)"]
+    mcp["oas2mcp<br/>(optional)"]
     api["radinage-api"]
     db[("PostgreSQL")]
 
     browser -->|"HTTP, static assets + /api/*"| webapp
     webapp -->|"HTTP reverse proxy, /api/* kept as-is"| api
+    client -->|"MCP over Streamable HTTP, access token"| mcp
+    mcp -->|"HTTP, OpenAPI document + tool calls, token relayed"| api
     api -->|"SQL over a connection pool"| db
 ```
 
@@ -94,6 +99,15 @@ that routes by path prefix. PostgreSQL is outside the chart: the API reads its
 connection string from an existing Secret.
 [docker-compose.yaml](docker-compose.yaml) wires the same two images to a
 local PostgreSQL.
+
+**oas2mcp** ([ADR-0002](docs/adr/0002-expose-the-api-over-mcp-through-oas2mcp.md))
+is not built here: the chart deploys its published chart as a dependency when
+`oas2mcp.enabled` is set. It turns each operation of the API's `/openapi.json`
+into an MCP tool, except those tagged `Auth`, `Users` and `Access tokens`, and
+relays the client's `Authorization` header unchanged, so every tool call is
+authorized by the API against the caller's access token. The webapp's MCP page
+shows the server's URL from the API's `MCP_URL`, set independently of whether
+the chart deploys oas2mcp.
 
 ## Data flow
 
