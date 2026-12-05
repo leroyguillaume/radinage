@@ -4,7 +4,17 @@
 # =============================================================================
 FROM rust:1.100.0-alpine3.23 AS chef
 
-RUN apk add --no-cache musl-dev=1.2.5-r24 openssl-dev=3.5.9-r0 openssl-libs-static=3.5.9-r0 \
+# The repology repo in each annotation is the stage's Alpine release: it moves
+# with the base image, or Renovate keeps resolving against the old release.
+# renovate: datasource=repology depName=alpine_3_23/musl-dev versioning=loose
+ARG MUSL_DEV_VERSION=1.2.5-r24
+# renovate: datasource=repology depName=alpine_3_23/openssl-dev versioning=loose
+ARG OPENSSL_DEV_VERSION=3.5.10-r0
+# renovate: datasource=repology depName=alpine_3_23/openssl-libs-static versioning=loose
+ARG OPENSSL_LIBS_STATIC_VERSION=3.5.10-r0
+
+RUN apk add --no-cache musl-dev="${MUSL_DEV_VERSION}" openssl-dev="${OPENSSL_DEV_VERSION}" \
+        openssl-libs-static="${OPENSSL_LIBS_STATIC_VERSION}" \
     && cargo install cargo-chef@0.1.77 cargo-auditable@0.7.7 --locked
 
 WORKDIR /usr/src/local/radinage
@@ -72,7 +82,10 @@ FROM nginx:1.31.9-alpine3.24 AS webapp
 
 # The nginx image lags behind Alpine security updates; this clears CVE-2026-86144
 # (libxml2) until a newer nginx image ships it.
-RUN apk add --no-cache libxml2=2.13.9-r3 \
+# renovate: datasource=repology depName=alpine_3_24/libxml2 versioning=loose
+ARG LIBXML2_VERSION=2.13.9-r5
+
+RUN apk add --no-cache libxml2="${LIBXML2_VERSION}" \
     && addgroup -g 65532 -S radinage && adduser -u 65532 -S radinage -G radinage \
     && mkdir -p /var/cache/nginx /var/run /etc/nginx/templates \
     && chown -R radinage:radinage /var/cache/nginx /var/run /etc/nginx/conf.d /etc/nginx/templates

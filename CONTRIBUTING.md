@@ -126,10 +126,11 @@ The workflows use the built-in `GITHUB_TOKEN`, except `renovate`. Pushing images
 
 ### Dependency updates
 
-[Renovate](https://docs.renovatebot.com/) runs self-hosted from the `renovate` workflow, configured in [renovate.json](renovate.json). It covers Cargo, npm, the Dockerfile and Compose images, GitHub Actions, pre-commit hooks and mise, and opens:
+[Renovate](https://docs.renovatebot.com/) runs self-hosted from the `renovate` workflow, configured in [renovate.json](renovate.json). It covers Cargo, npm, the Dockerfile and Compose images, the Alpine packages pinned in the Dockerfile, GitHub Actions, pre-commit hooks and mise, and opens:
 
 - new versions once they are three days old: one PR per ecosystem for minor and patch bumps, one PR per major, and one per group of packages released in lockstep;
 - a weekly lock file maintenance PR, which moves the transitive dependencies;
+- one PR for the Alpine packages as soon as Alpine ships a new revision: Alpine drops the previous one at once, so a stale pin breaks the image build;
 - a security PR as soon as a Dependabot alert has a fix, labelled `security`.
 
 Renovate regenerates `package-lock.json` with npm 11, the major bundled with the Node.js pinned in [mise.toml](mise.toml), set under `constraints` in [renovate.json](renovate.json). Without it, Renovate takes the latest npm, and npm 12 refuses by default to fetch a tarball the lockfile resolves to a URL (`EALLOWREMOTE`). The constraint follows Node.js to its next npm major.
