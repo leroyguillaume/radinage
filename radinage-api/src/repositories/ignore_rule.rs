@@ -3,7 +3,7 @@ use crate::{
     error::AppResult,
     repositories::{label_pattern_from_cols, label_pattern_to_cols},
 };
-use sqlx::{PgPool, Row, postgres::PgRow};
+use sqlx::{AssertSqlSafe, PgPool, Row, postgres::PgRow};
 use uuid::Uuid;
 
 const COLUMNS: &str = "id, user_id, pattern_type, pattern_value, amount, created_at";
@@ -78,9 +78,9 @@ fn row_to_rule(row: &PgRow) -> AppResult<IgnoreRule> {
 
 impl IgnoreRuleRepository for PgIgnoreRuleRepository {
     async fn list(&self, user_id: Uuid) -> AppResult<Vec<IgnoreRule>> {
-        let rows = sqlx::query(&format!(
+        let rows = sqlx::query(AssertSqlSafe(format!(
             "SELECT {COLUMNS} FROM ignore_rules WHERE user_id = $1 ORDER BY created_at, id"
-        ))
+        )))
         .bind(user_id)
         .fetch_all(&self.pool)
         .await?;
@@ -96,9 +96,9 @@ impl IgnoreRuleRepository for PgIgnoreRuleRepository {
     }
 
     async fn find_by_id(&self, id: Uuid, user_id: Uuid) -> AppResult<Option<IgnoreRule>> {
-        let row = sqlx::query(&format!(
+        let row = sqlx::query(AssertSqlSafe(format!(
             "SELECT {COLUMNS} FROM ignore_rules WHERE id = $1 AND user_id = $2"
-        ))
+        )))
         .bind(id)
         .bind(user_id)
         .fetch_optional(&self.pool)
@@ -108,10 +108,10 @@ impl IgnoreRuleRepository for PgIgnoreRuleRepository {
 
     async fn create(&self, user_id: Uuid, fields: &IgnoreRuleFields) -> AppResult<IgnoreRule> {
         let (pattern_type, pattern_value) = label_pattern_to_cols(&fields.label_pattern);
-        let row = sqlx::query(&format!(
+        let row = sqlx::query(AssertSqlSafe(format!(
             "INSERT INTO ignore_rules (user_id, pattern_type, pattern_value, amount) \
              VALUES ($1, $2, $3, $4) RETURNING {COLUMNS}"
-        ))
+        )))
         .bind(user_id)
         .bind(pattern_type)
         .bind(pattern_value)
@@ -128,10 +128,10 @@ impl IgnoreRuleRepository for PgIgnoreRuleRepository {
         fields: &IgnoreRuleFields,
     ) -> AppResult<Option<IgnoreRule>> {
         let (pattern_type, pattern_value) = label_pattern_to_cols(&fields.label_pattern);
-        let row = sqlx::query(&format!(
+        let row = sqlx::query(AssertSqlSafe(format!(
             "UPDATE ignore_rules SET pattern_type = $3, pattern_value = $4, amount = $5 \
              WHERE id = $1 AND user_id = $2 RETURNING {COLUMNS}"
-        ))
+        )))
         .bind(id)
         .bind(user_id)
         .bind(pattern_type)

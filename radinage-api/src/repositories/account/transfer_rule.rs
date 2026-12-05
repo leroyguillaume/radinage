@@ -6,7 +6,7 @@ use crate::{
     error::AppResult,
     repositories::{label_pattern_from_cols, label_pattern_to_cols},
 };
-use sqlx::{PgPool, Row, postgres::PgRow};
+use sqlx::{AssertSqlSafe, PgPool, Row, postgres::PgRow};
 use uuid::Uuid;
 
 const COLUMNS: &str = "id, user_id, account_id, counterpart_account_id, pattern_type, \
@@ -42,9 +42,9 @@ fn counterpart_cols(fields: &TransferRuleFields) -> (Option<&'static str>, Optio
 }
 
 pub(super) async fn list(pool: &PgPool, user_id: Uuid) -> AppResult<Vec<TransferRule>> {
-    let rows = sqlx::query(&format!(
+    let rows = sqlx::query(AssertSqlSafe(format!(
         "SELECT {COLUMNS} FROM transfer_rules WHERE user_id = $1 ORDER BY created_at, id"
-    ))
+    )))
     .bind(user_id)
     .fetch_all(pool)
     .await?;
@@ -64,9 +64,9 @@ pub(super) async fn find(
     id: Uuid,
     user_id: Uuid,
 ) -> AppResult<Option<TransferRule>> {
-    let row = sqlx::query(&format!(
+    let row = sqlx::query(AssertSqlSafe(format!(
         "SELECT {COLUMNS} FROM transfer_rules WHERE id = $1 AND user_id = $2"
-    ))
+    )))
     .bind(id)
     .bind(user_id)
     .fetch_optional(pool)
@@ -81,12 +81,12 @@ pub(super) async fn create(
 ) -> AppResult<TransferRule> {
     let (pattern_type, pattern_value) = label_pattern_to_cols(&fields.label_pattern);
     let (counterpart_type, counterpart_value) = counterpart_cols(fields);
-    let row = sqlx::query(&format!(
+    let row = sqlx::query(AssertSqlSafe(format!(
         "INSERT INTO transfer_rules
              (user_id, account_id, counterpart_account_id, pattern_type, pattern_value,
               counterpart_pattern_type, counterpart_pattern_value)
          VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING {COLUMNS}"
-    ))
+    )))
     .bind(user_id)
     .bind(fields.account_id)
     .bind(fields.counterpart_account_id)
@@ -107,12 +107,12 @@ pub(super) async fn update(
 ) -> AppResult<Option<TransferRule>> {
     let (pattern_type, pattern_value) = label_pattern_to_cols(&fields.label_pattern);
     let (counterpart_type, counterpart_value) = counterpart_cols(fields);
-    let row = sqlx::query(&format!(
+    let row = sqlx::query(AssertSqlSafe(format!(
         "UPDATE transfer_rules
          SET account_id = $3, counterpart_account_id = $4, pattern_type = $5, pattern_value = $6,
              counterpart_pattern_type = $7, counterpart_pattern_value = $8
          WHERE id = $1 AND user_id = $2 RETURNING {COLUMNS}"
-    ))
+    )))
     .bind(id)
     .bind(user_id)
     .bind(fields.account_id)

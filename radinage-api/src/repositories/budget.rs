@@ -11,7 +11,7 @@ use chrono::{DateTime, Utc};
 use rust_decimal::Decimal;
 use schemars::JsonSchema;
 use serde::Deserialize;
-use sqlx::{PgPool, Row};
+use sqlx::{AssertSqlSafe, PgPool, Row};
 use uuid::Uuid;
 
 /// Sort field for budget listings.
@@ -359,7 +359,7 @@ impl BudgetRepository for PgBudgetRepository {
             sort_dir = params.order.as_sql(),
         );
 
-        let id_rows = sqlx::query(&sql)
+        let id_rows = sqlx::query(AssertSqlSafe(sql))
             .bind(user_id)
             .bind(params.label_filter.as_deref())
             .fetch_all(&self.pool)

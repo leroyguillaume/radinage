@@ -7,7 +7,7 @@ use crate::{
     },
     error::{AppError, AppResult},
 };
-use sqlx::{PgPool, Row, postgres::PgRow};
+use sqlx::{AssertSqlSafe, PgPool, Row, postgres::PgRow};
 use uuid::Uuid;
 
 /// The amounts that left the account they are on to land on account `a`, by bank date, so
@@ -288,9 +288,9 @@ fn map_date_conflict(e: sqlx::Error, balance: AccountBalance) -> AppError {
 
 impl AccountRepository for PgAccountRepository {
     async fn list(&self, user_id: Uuid) -> AppResult<Vec<Account>> {
-        let rows = sqlx::query(&format!(
+        let rows = sqlx::query(AssertSqlSafe(format!(
             "{ACCOUNT_SELECT} WHERE a.user_id = $1 ORDER BY a.kind, a.name"
-        ))
+        )))
         .bind(user_id)
         .fetch_all(&self.pool)
         .await?;
@@ -298,9 +298,9 @@ impl AccountRepository for PgAccountRepository {
     }
 
     async fn find(&self, id: Uuid, user_id: Uuid) -> AppResult<Option<Account>> {
-        let row = sqlx::query(&format!(
+        let row = sqlx::query(AssertSqlSafe(format!(
             "{ACCOUNT_SELECT} WHERE a.id = $1 AND a.user_id = $2"
-        ))
+        )))
         .bind(id)
         .bind(user_id)
         .fetch_optional(&self.pool)
