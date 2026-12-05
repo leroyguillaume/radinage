@@ -197,6 +197,16 @@
       "matchDepNames": [
         "postgres"
       ]
+    },
+    {
+      "description": "The npm constraint of this file follows the npm major bundled with the Node.js pinned in mise.toml: bump it by hand with Node.js, never to the latest npm",
+      "enabled": false,
+      "matchDepNames": [
+        "npm"
+      ],
+      "matchManagers": [
+        "renovate-config"
+      ]
     }
   ],
   "prConcurrentLimit": 0,

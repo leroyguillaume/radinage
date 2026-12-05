@@ -133,7 +133,7 @@ The workflows use the built-in `GITHUB_TOKEN`, except `renovate`. Pushing images
 - one PR for the Alpine packages as soon as Alpine ships a new revision: Alpine drops the previous one at once, so a stale pin breaks the image build;
 - a security PR as soon as a Dependabot alert has a fix, labelled `security`.
 
-Renovate regenerates `package-lock.json` with npm 11, the major bundled with the Node.js pinned in [mise.toml](mise.toml), set under `constraints` in [renovate.json](renovate.json). Without it, Renovate takes the latest npm, and npm 12 refuses by default to fetch a tarball the lockfile resolves to a URL (`EALLOWREMOTE`). The constraint follows Node.js to its next npm major.
+Renovate regenerates `package-lock.json` with npm 11, the major bundled with the Node.js pinned in [mise.toml](mise.toml), set under `constraints` in [renovate.json](renovate.json). Without it, Renovate takes the latest npm, and npm 12 refuses by default to fetch a tarball the lockfile resolves to a URL (`EALLOWREMOTE`). The constraint is moved by hand, together with Node.js, to the npm major the new Node.js bundles; Renovate leaves it alone.
 
 Bot PRs carry the `dependencies` and `renovate` labels and are reviewed and merged by hand, like any other: nothing automerges. The [dependency dashboard](https://github.com/leroyguillaume/radinage/issues?q=is%3Aissue+in%3Atitle+%22Dependency+dashboard%22) issue lists every pending update, including the ones Renovate holds back.
 
