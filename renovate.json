@@ -247,6 +247,21 @@
       ]
     },
     {
+      "addLabels": [
+        "breaking"
+      ],
+      "description": "A PostgreSQL major leaves every existing Compose volume on the previous major's data, which the new image refuses to start on",
+      "matchDepNames": [
+        "postgres"
+      ],
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "prBodyNotes": [
+        "Existing Compose volumes hold the previous major's data: the new image refuses to start on it until it is carried over as [Upgrading PostgreSQL](https://github.com/leroyguillaume/radinage/blob/main/README.md#upgrading-postgresql) describes."
+      ]
+    },
+    {
       "description": "The npm constraint of this file follows the npm major bundled with the Node.js pinned in mise.toml: bump it by hand with Node.js, never to the latest npm",
       "enabled": false,
       "matchDepNames": [

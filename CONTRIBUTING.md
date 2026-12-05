@@ -34,6 +34,8 @@ The Rust tests need PostgreSQL:
 docker compose up -d postgres
 ```
 
+After a major bump of the image, it refuses to start on the previous major's data until [Upgrading PostgreSQL](README.md#upgrading-postgresql) carries it over.
+
 Every suite, as CI runs them:
 
 ```bash
@@ -139,6 +141,8 @@ Each Alpine pin in the [Dockerfile](Dockerfile) sits in the stage that installs 
 ```bash
 scripts/alpine-pins.sh
 ```
+
+A PostgreSQL major PR is also labelled `breaking`: existing Compose volumes need [Upgrading PostgreSQL](README.md#upgrading-postgresql) once it merges.
 
 Renovate regenerates `package-lock.json` with npm 11, the major bundled with the Node.js pinned in [mise.toml](mise.toml), set under `constraints` in [renovate.json](renovate.json). Without it, Renovate takes the latest npm, and npm 12 refuses by default to fetch a tarball the lockfile resolves to a URL (`EALLOWREMOTE`). The constraint is moved by hand, together with Node.js, to the npm major the new Node.js bundles; Renovate leaves it alone.
 
