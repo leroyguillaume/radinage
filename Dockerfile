@@ -101,7 +101,7 @@ ENTRYPOINT ["radinage-api"]
 # =============================================================================
 # Target: radinage-webapp
 # =============================================================================
-FROM nginx:1.31.9-alpine3.24 AS webapp
+FROM nginx:1.31.10-alpine3.24 AS webapp
 
 # The nginx image lags behind Alpine security updates; this clears CVE-2026-86144
 # (libxml2) until a newer nginx image ships it.
