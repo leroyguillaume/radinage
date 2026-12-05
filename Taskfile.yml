@@ -26,10 +26,11 @@ tasks:
       - pre-commit run --all-files
 
   test:
-    desc: Run the API and webapp test suites
+    desc: Run the API, webapp and scripts test suites
     cmds:
       - task: test:api
       - task: test:webapp
+      - task: test:scripts
 
   test:api:
     desc: Run the Rust tests against the PostgreSQL in DATABASE_URL
@@ -43,6 +44,11 @@ tasks:
     dir: radinage-webapp
     cmds:
       - npm test -- {{.CLI_ARGS}}
+
+  test:scripts:
+    desc: Run the tests of the scripts Renovate calls
+    cmds:
+      - scripts/alpine-pins.test.sh
 
   build:
     desc: Build the API and the webapp

@@ -1,19 +1,6 @@
-# The repology repo in each annotation is the Alpine release of the stage that
-# installs the package: it moves with that stage's base image, or Renovate keeps
-# resolving against the old release.
-
-# Both runtime images lag behind Alpine security fixes: these upgrade the base
-# packages Trivy flags, until newer base images ship them.
-# renovate: datasource=repology depName=alpine_3_24/busybox versioning=loose
-ARG BUSYBOX_VERSION=1.37.0-r32
-# renovate: datasource=repology depName=alpine_3_24/busybox-binsh versioning=loose
-ARG BUSYBOX_BINSH_VERSION=1.37.0-r32
-# renovate: datasource=repology depName=alpine_3_24/ssl_client versioning=loose
-ARG SSL_CLIENT_VERSION=1.37.0-r32
-# renovate: datasource=repology depName=alpine_3_24/libcrypto3 versioning=loose
-ARG LIBCRYPTO3_VERSION=3.5.10-r0
-# renovate: datasource=repology depName=alpine_3_24/libssl3 versioning=loose
-ARG LIBSSL3_VERSION=3.5.10-r0
+# Each Alpine pin sits in the stage that installs it, its repology repo naming
+# that stage's Alpine release: scripts/alpine-pins.sh moves both when a base
+# image changes release.
 
 # =============================================================================
 # Stage 1: Rust builder — uses cargo-chef to cache dependency compilation
@@ -74,13 +61,20 @@ RUN npm run build
 # =============================================================================
 # Target: radinage-api
 # =============================================================================
-FROM alpine:3.24 AS api
+FROM alpine:3.25 AS api
 
-ARG BUSYBOX_VERSION
-ARG BUSYBOX_BINSH_VERSION
-ARG SSL_CLIENT_VERSION
-ARG LIBCRYPTO3_VERSION
-ARG LIBSSL3_VERSION
+# The base image lags behind Alpine security fixes: these upgrade the packages
+# Trivy flags, until a newer image ships them.
+# renovate: datasource=repology depName=alpine_3_25/busybox versioning=loose
+ARG BUSYBOX_VERSION=1.38.0-r9
+# renovate: datasource=repology depName=alpine_3_25/busybox-binsh versioning=loose
+ARG BUSYBOX_BINSH_VERSION=1.38.0-r9
+# renovate: datasource=repology depName=alpine_3_25/ssl_client versioning=loose
+ARG SSL_CLIENT_VERSION=1.38.0-r9
+# renovate: datasource=repology depName=alpine_3_25/libcrypto3 versioning=loose
+ARG LIBCRYPTO3_VERSION=3.5.10-r0
+# renovate: datasource=repology depName=alpine_3_25/libssl3 versioning=loose
+ARG LIBSSL3_VERSION=3.5.10-r0
 
 RUN apk add --no-cache busybox="${BUSYBOX_VERSION}" busybox-binsh="${BUSYBOX_BINSH_VERSION}" ssl_client="${SSL_CLIENT_VERSION}" \
         libcrypto3="${LIBCRYPTO3_VERSION}" libssl3="${LIBSSL3_VERSION}" \
@@ -103,15 +97,20 @@ ENTRYPOINT ["radinage-api"]
 # =============================================================================
 FROM nginx:1.31.10-alpine3.24 AS webapp
 
-# The nginx image lags behind Alpine security updates; this clears CVE-2026-86144
-# (libxml2) until a newer nginx image ships it.
+# The nginx image lags behind Alpine security fixes: these upgrade the packages
+# Trivy flags, CVE-2026-86144 (libxml2) included, until a newer image ships them.
 # renovate: datasource=repology depName=alpine_3_24/libxml2 versioning=loose
 ARG LIBXML2_VERSION=2.13.9-r5
-ARG BUSYBOX_VERSION
-ARG BUSYBOX_BINSH_VERSION
-ARG SSL_CLIENT_VERSION
-ARG LIBCRYPTO3_VERSION
-ARG LIBSSL3_VERSION
+# renovate: datasource=repology depName=alpine_3_24/busybox versioning=loose
+ARG BUSYBOX_VERSION=1.37.0-r32
+# renovate: datasource=repology depName=alpine_3_24/busybox-binsh versioning=loose
+ARG BUSYBOX_BINSH_VERSION=1.37.0-r32
+# renovate: datasource=repology depName=alpine_3_24/ssl_client versioning=loose
+ARG SSL_CLIENT_VERSION=1.37.0-r32
+# renovate: datasource=repology depName=alpine_3_24/libcrypto3 versioning=loose
+ARG LIBCRYPTO3_VERSION=3.5.10-r0
+# renovate: datasource=repology depName=alpine_3_24/libssl3 versioning=loose
+ARG LIBSSL3_VERSION=3.5.10-r0
 
 RUN apk add --no-cache libxml2="${LIBXML2_VERSION}" busybox="${BUSYBOX_VERSION}" busybox-binsh="${BUSYBOX_BINSH_VERSION}" ssl_client="${SSL_CLIENT_VERSION}" \
         libcrypto3="${LIBCRYPTO3_VERSION}" libssl3="${LIBSSL3_VERSION}" \
