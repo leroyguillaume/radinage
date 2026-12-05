@@ -3,6 +3,9 @@
   "addLabels": [
     "renovate"
   ],
+  "constraints": {
+    "npm": "^11"
+  },
   "dependencyDashboard": {
     "enabled": true,
     "title": "Dependency dashboard"
