@@ -79,6 +79,23 @@
       ]
     },
     {
+      "description": "A base image moving to another Alpine release takes its stage's Alpine pins along in the same PR: Renovate resolves them against the base branch, so they would otherwise stay on a release the new image does not ship, and the image would not build",
+      "matchFileNames": [
+        "Dockerfile"
+      ],
+      "matchManagers": [
+        "dockerfile"
+      ],
+      "postUpgradeTasks": {
+        "commands": [
+          "scripts/alpine-pins.sh Dockerfile"
+        ],
+        "fileFilters": [
+          "Dockerfile"
+        ]
+      }
+    },
+    {
       "commitMessagePrefix": "ci:",
       "description": "Workflow actions, pre-commit hooks and the tools pinned in mise.toml",
       "matchManagers": [

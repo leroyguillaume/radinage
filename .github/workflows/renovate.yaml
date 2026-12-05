@@ -35,6 +35,7 @@ jobs:
           RENOVATE_REPOSITORIES: ${{ github.repository }}
           RENOVATE_DRY_RUN: ${{ inputs.dryRun && 'full' || '' }}
           RENOVATE_ALLOWED_UNSAFE_EXECUTIONS: mise
+          RENOVATE_ALLOWED_COMMANDS: '["^scripts/alpine-pins\\.sh Dockerfile$"]'
           LOG_LEVEL: ${{ inputs.logLevel || 'info' }}
         with:
           token: ${{ secrets.RENOVATE_TOKEN }}

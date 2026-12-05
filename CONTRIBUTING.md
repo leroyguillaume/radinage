@@ -34,7 +34,7 @@ The Rust tests need PostgreSQL:
 docker compose up -d postgres
 ```
 
-Both suites, as CI runs them:
+Every suite, as CI runs them:
 
 ```bash
 task test
@@ -50,7 +50,7 @@ task test:api -- -p radinage-api matcher
 task test:webapp -- src/__tests__/budgets.test.tsx
 ```
 
-The webapp tests (Vitest + React Testing Library) run in jsdom and need nothing else.
+The webapp tests (Vitest + React Testing Library) run in jsdom and need nothing else. `task test:scripts` tests the scripts Renovate calls, offline, against package indexes it builds itself.
 
 Every new behaviour comes with tests, and every bug fix with a test that fails without it.
 
@@ -108,7 +108,7 @@ Migrations 001 to 011 are excluded from `sqlfluff`: the API checksums every appl
 
 | Workflow | Triggers on | What it does | Reproduce locally |
 | --- | --- | --- | --- |
-| [quality](.github/workflows/quality.yaml) | every PR, push to `main` | `task lint`, `task test:api` against PostgreSQL, `task test:webapp` | `task lint`, then [Running the tests](#running-the-tests) |
+| [quality](.github/workflows/quality.yaml) | every PR, push to `main` | `task lint`, `task test:api` against PostgreSQL, `task test:webapp`, `task test:scripts` | `task lint`, then [Running the tests](#running-the-tests) |
 | [security](.github/workflows/security.yaml) | every PR, push to `main`, daily, manual | `trivy fs` on the lockfiles and secrets; on the daily and manual runs, `trivy image` on the latest stable release's images | `trivy fs --scanners vuln,secret --severity HIGH,CRITICAL --ignore-unfixed .` |
 | [build](.github/workflows/build.yaml) | PRs and pushes to `main` that touch the images' sources, manual | builds the two images natively for amd64 and arm64 and scans each with `trivy image`; pushes only on a manual run asked to, or from `release`, then attests each multi-arch image and its CycloneDX SBOM in GHCR | `docker build --target api .`, then `trivy image` on the result |
 | [release](.github/workflows/release.yaml) | tag `v*` | checks the tag against the committed version, runs `build` with push, creates the GitHub release with generated notes and the images' SBOMs (stable tags only) | — |
@@ -131,7 +131,14 @@ The workflows use the built-in `GITHUB_TOKEN`, except `renovate`. Pushing images
 - new versions: one PR per ecosystem for minor and patch bumps, one PR per major, and one per group of packages released in lockstep;
 - a weekly lock file maintenance PR, which moves the transitive dependencies;
 - one PR for the Alpine packages as soon as Alpine ships a new revision: Alpine drops the previous one at once, so a stale pin breaks the image build;
+- one PR per base image moving to a new Alpine release, which carries the Alpine pins of the stages built on it, as described below;
 - a security PR as soon as a Dependabot alert has a fix, labelled `security`.
+
+Each Alpine pin in the [Dockerfile](Dockerfile) sits in the stage that installs it, and its annotation names that stage's Alpine release (`depName=alpine_3_25/busybox`). Renovate resolves the pins against `main`, so a PR moving a base image to a new Alpine release would leave them on the old one, whose revisions the new image does not ship. After bumping a Dockerfile image, Renovate runs [scripts/alpine-pins.sh](scripts/alpine-pins.sh), which moves the annotation and the version of every pin whose stage changed release to that release's current package, read from Alpine's package index. The workflow allows that one command through `RENOVATE_ALLOWED_COMMANDS`. The script also does the job by hand, after editing a `FROM`:
+
+```bash
+scripts/alpine-pins.sh
+```
 
 Renovate regenerates `package-lock.json` with npm 11, the major bundled with the Node.js pinned in [mise.toml](mise.toml), set under `constraints` in [renovate.json](renovate.json). Without it, Renovate takes the latest npm, and npm 12 refuses by default to fetch a tarball the lockfile resolves to a URL (`EALLOWREMOTE`). The constraint is moved by hand, together with Node.js, to the npm major the new Node.js bundles; Renovate leaves it alone.
 

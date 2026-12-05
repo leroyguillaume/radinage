@@ -87,3 +87,19 @@ jobs:
 
       - name: run the webapp tests
         run: task test:webapp
+
+  test-scripts:
+    name: test (scripts)
+    runs-on: ubuntu-26.04
+    steps:
+      - name: check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: install the tools
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          cache: false
+          install_args: task
+
+      - name: run the scripts tests
+        run: task test:scripts
