@@ -1,6 +1,6 @@
 # 0001. Drop the MCP server
 
-- **Status**: accepted
+- **Status**: superseded by [ADR-0002](0002-expose-the-api-over-mcp-through-oas2mcp.md)
 - **Date**: 2026-10-04
 
 ## Context

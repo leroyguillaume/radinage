@@ -6,4 +6,5 @@ is never edited beyond its status; a new record supersedes it instead.
 
 | ADR | Decision | Status |
 | --- | --- | --- |
-| [0001](0001-drop-the-mcp-server.md) | Drop the MCP server | accepted |
+| [0001](0001-drop-the-mcp-server.md) | Drop the MCP server | superseded by [0002](0002-expose-the-api-over-mcp-through-oas2mcp.md) |
+| [0002](0002-expose-the-api-over-mcp-through-oas2mcp.md) | Expose the API over MCP through oas2mcp | accepted |
