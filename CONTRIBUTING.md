@@ -135,9 +135,9 @@ The workflows use the built-in `GITHUB_TOKEN`, except `renovate`. Pushing images
 
 Renovate regenerates `package-lock.json` with npm 11, the major bundled with the Node.js pinned in [mise.toml](mise.toml), set under `constraints` in [renovate.json](renovate.json). Without it, Renovate takes the latest npm, and npm 12 refuses by default to fetch a tarball the lockfile resolves to a URL (`EALLOWREMOTE`). The constraint is moved by hand, together with Node.js, to the npm major the new Node.js bundles; Renovate leaves it alone.
 
-Bot PRs carry the `dependencies` and `renovate` labels and are reviewed and merged by hand, like any other: nothing automerges. The [dependency dashboard](https://github.com/leroyguillaume/radinage/issues?q=is%3Aissue+in%3Atitle+%22Dependency+dashboard%22) issue lists every pending update, including the ones Renovate holds back.
+Bot PRs carry the `dependencies` and `renovate` labels and are reviewed and merged by hand, like any other: nothing automerges. The open PRs labelled `renovate` are the review queue (`gh pr list --label renovate`). Updates Renovate holds back, because of `minimumReleaseAge` or a failed lookup, show up in the `renovate` workflow's debug log: run it with `logLevel` set to `debug`.
 
-The workflow authenticates with the `RENOVATE_TOKEN` secret, a fine-grained personal access token on this repository: PRs opened with `GITHUB_TOKEN` would not trigger CI. It needs read and write on contents, commit statuses, pull requests, issues (the dashboard) and workflows (to bump actions), and read on Dependabot alerts.
+The workflow authenticates with the `RENOVATE_TOKEN` secret, a fine-grained personal access token on this repository: PRs opened with `GITHUB_TOKEN` would not trigger CI. It needs read and write on contents, commit statuses, pull requests, issues (Renovate's own config-error issues) and workflows (to bump actions), and read on Dependabot alerts.
 
 To see what Renovate would do, for instance after changing [renovate.json](renovate.json), run the workflow manually with `dryRun` ticked and `logLevel` set to `debug`, then read the job log:
 
