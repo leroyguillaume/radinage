@@ -11,7 +11,8 @@
     "title": "Dependency dashboard"
   },
   "extends": [
-    "config:recommended"
+    "config:recommended",
+    "customManagers:dockerfileVersions"
   ],
   "group": {
     "commitMessageTopic": "the {{{groupName}}} group"
@@ -56,6 +57,15 @@
         "dockerfile",
         "docker-compose"
       ]
+    },
+    {
+      "commitMessagePrefix": "docker:",
+      "description": "Alpine packages pinned in the Dockerfile. Alpine drops a revision as soon as the next one lands, so a stale pin breaks the build: they move together, and without waiting, since Repology gives no release dates",
+      "groupName": "alpine packages",
+      "matchDatasources": [
+        "repology"
+      ],
+      "minimumReleaseAge": null
     },
     {
       "commitMessagePrefix": "ci:",
