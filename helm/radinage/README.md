@@ -39,6 +39,7 @@ A personal bank account tracking application
 | apps.api.imagePullSecrets | list | `[]` | API image pull secrets — override `global.imagePullSecrets` |
 | apps.api.invitationExpirationSecs | string | `"259200"` | Lifetime of invitation and password-reset links in seconds |
 | apps.api.logJson | bool | `false` | Emit logs in JSON format |
+| apps.api.maxAccessTokensPerUser | string | `"20"` | Maximum number of access tokens per user |
 | apps.api.maxAccountsPerUser | string | `"20"` | Maximum number of accounts per user |
 | apps.api.maxBudgetsPerUser | string | `"100"` | Maximum number of budgets per user |
 | apps.api.maxCategoriesPerUser | string | `"50"` | Maximum number of categories per user |

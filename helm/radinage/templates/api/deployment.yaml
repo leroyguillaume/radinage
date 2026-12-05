@@ -50,6 +50,8 @@ spec:
               value: {{ $app.maxTransferRulesPerUser | quote }}
             - name: MAX_ACCOUNTS_PER_USER
               value: {{ $app.maxAccountsPerUser | quote }}
+            - name: MAX_ACCESS_TOKENS_PER_USER
+              value: {{ $app.maxAccessTokensPerUser | quote }}
             - name: DATABASE_URL
               valueFrom:
                 secretKeyRef:

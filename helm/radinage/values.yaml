@@ -140,6 +140,8 @@ apps:
     maxTransferRulesPerUser: "100"
     # -- (string) Maximum number of accounts per user
     maxAccountsPerUser: "20"
+    # -- (string) Maximum number of access tokens per user
+    maxAccessTokensPerUser: "20"
     # -- (string) Base URL of the web application (used for invitation links).
     # Defaults to `<protocol>://<global.domain><ingress.apps.webapp.path>`
     webappUrl: ""
