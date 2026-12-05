@@ -19,7 +19,7 @@ ARG LIBSSL3_VERSION=3.5.10-r0
 # Stage 1: Rust builder — uses cargo-chef to cache dependency compilation
 # independently from package version bumps.
 # =============================================================================
-FROM rust:1.100.0-alpine3.23 AS chef
+FROM rust:1.100.1-alpine3.23 AS chef
 
 # renovate: datasource=repology depName=alpine_3_23/musl-dev versioning=loose
 ARG MUSL_DEV_VERSION=1.2.5-r24
@@ -61,7 +61,7 @@ RUN cargo auditable build --release
 # =============================================================================
 # Stage 2: Node builder (webapp)
 # =============================================================================
-FROM node:26.13.1-alpine3.23 AS webapp-builder
+FROM node:26.14.0-alpine3.23 AS webapp-builder
 
 WORKDIR /usr/src/local/radinage
 
