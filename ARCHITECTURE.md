@@ -46,15 +46,15 @@ handler → service → repository → database:
   `IgnoreRuleRepository`), each
   with a `Pg*` implementation and a mockall-generated mock for handler tests.
   Transfer rules belong to the account whose operations they match, so
-  `AccountRepository` holds them too; sessions belong to their user, so
-  `UserRepository` holds them.
+  `AccountRepository` holds them too; sessions and access tokens belong to
+  their user, so `UserRepository` holds them.
 - [src/domain/](radinage-api/src/domain/) holds users, accounts, operations,
   budgets, categories, ignore rules, transfers and import profiles,
   including the `BudgetLink` and `BudgetKind` enums that carry most of the
   domain's shape.
 - [src/auth/](radinage-api/src/auth/) hashes passwords with Argon2, opens
-  sessions and resolves each request's bearer token to its user in a
-  middleware ahead of every route.
+  sessions, issues access tokens and resolves each request's bearer token to
+  its user in a middleware ahead of every route.
 - [src/error.rs](radinage-api/src/error.rs) maps `AppError` to a status code and
   a `{"error": ...}` body; a database error is logged and returned as a
   generic 500 so SQL details never reach the client.
@@ -100,9 +100,13 @@ local PostgreSQL.
 **An authenticated request.** The SPA sends `/api/...` with
 `Authorization: Bearer <token>`. nginx forwards it unchanged to the API, whose
 router is nested under its root path. The authentication middleware hashes the
-token with SHA-256 and looks the hash up among unexpired sessions, joined to
-`users` so the role is the user's current one; the `AuthUser` extractor then
-yields the user id and role, or answers 401 when no session matched. The
+token with SHA-256 and looks the hash up among unexpired sessions, or among
+unexpired access tokens when the token starts with `rdn_`, joined to `users` so
+the role is the user's current one. A read-only access token is answered 403
+on any method but a read before any handler runs. The `AuthUser` extractor
+then yields the user id and role, or answers 401 when no token matched;
+the `SessionUser` extractor, which the user and access-token endpoints take,
+also answers 403 to an access token. The
 handler passes that user id to every operation and budget
 lookup, which filters on it in SQL, so another user's row is
 indistinguishable from a missing one (404). The domain value is converted to a `*Response` DTO
@@ -231,7 +235,10 @@ the SHA-256 of a 256-bit random token, its owner and its expiry
 (`SESSION_LIFETIME_SECS` after the login). Only the client ever holds the
 token itself; the browser keeps it and the role in `localStorage`. Logging out
 deletes the row (`DELETE /auth/session`), deleting a user deletes theirs, and
-each login purges the expired ones.
+each login purges the expired ones. Access tokens live in `access_tokens` the
+same way, with a name, their first 12 characters to tell them apart, their
+access (`read` or `readWrite`), an optional expiry and when they were last
+used; an expired token stays listed until its owner revokes it.
 
 ## Design decisions
 
@@ -261,6 +268,20 @@ authenticates; a fast hash suffices because the token carries 256 random bits,
 which leave nothing to brute-force. The lookup happens in a middleware rather
 than in the extractor, so handlers stay free of any bound on the user
 repository.
+
+**Access tokens are long-lived sessions with a narrower reach.** They are
+stored and checked exactly like session tokens, so revoking one cuts it off at
+the next request and nothing new can leak. The `rdn_` prefix tells the
+middleware which table to look in and makes a token recognisable wherever it
+leaks. Read-only is enforced on the HTTP method in the middleware rather than
+per handler, so an endpoint added later is closed to a read-only token without
+anyone remembering to close it. Managing users and tokens is refused to any
+token, through the `SessionUser` extractor: a leaked token must not be able to
+mint another one, change the password or act as an admin. The last use is
+written at most once a minute, so a busy MCP client does not turn every read
+into a write. The MCP feature flag only hands the webapp the URL of an MCP
+server run outside the API: that server relays the client's token unchanged,
+so the API stays the only place a request is authorized.
 
 **A split keeps the bank operation.** Parts live beside the operation instead
 of replacing it with several operations, so the imported row still exists for
@@ -521,7 +542,7 @@ that defines flags, environment variables and defaults together.
 - Duplicate detection is exact on (account, date, amount, label); two
   genuinely distinct operations of one account sharing all three are treated
   as one.
-- Changing or resetting a password ends no session: the user's sessions last
-  until they log out or expire.
+- Changing or resetting a password ends no session and revokes no access
+  token: they last until they are revoked or expire.
 - The installed app does not work offline: its shell loads, but every page
   needs the API to show data.
