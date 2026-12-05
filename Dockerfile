@@ -1,11 +1,26 @@
+# The repology repo in each annotation is the Alpine release of the stage that
+# installs the package: it moves with that stage's base image, or Renovate keeps
+# resolving against the old release.
+
+# Both runtime images lag behind Alpine security fixes: these upgrade the base
+# packages Trivy flags, until newer base images ship them.
+# renovate: datasource=repology depName=alpine_3_24/busybox versioning=loose
+ARG BUSYBOX_VERSION=1.37.0-r32
+# renovate: datasource=repology depName=alpine_3_24/busybox-binsh versioning=loose
+ARG BUSYBOX_BINSH_VERSION=1.37.0-r32
+# renovate: datasource=repology depName=alpine_3_24/ssl_client versioning=loose
+ARG SSL_CLIENT_VERSION=1.37.0-r32
+# renovate: datasource=repology depName=alpine_3_24/libcrypto3 versioning=loose
+ARG LIBCRYPTO3_VERSION=3.5.10-r0
+# renovate: datasource=repology depName=alpine_3_24/libssl3 versioning=loose
+ARG LIBSSL3_VERSION=3.5.10-r0
+
 # =============================================================================
 # Stage 1: Rust builder — uses cargo-chef to cache dependency compilation
 # independently from package version bumps.
 # =============================================================================
 FROM rust:1.100.0-alpine3.23 AS chef
 
-# The repology repo in each annotation is the stage's Alpine release: it moves
-# with the base image, or Renovate keeps resolving against the old release.
 # renovate: datasource=repology depName=alpine_3_23/musl-dev versioning=loose
 ARG MUSL_DEV_VERSION=1.2.5-r24
 # renovate: datasource=repology depName=alpine_3_23/openssl-dev versioning=loose
@@ -61,7 +76,15 @@ RUN npm run build
 # =============================================================================
 FROM alpine:3.24 AS api
 
-RUN addgroup -g 65532 -S radinage && adduser -u 65532 -S radinage -G radinage
+ARG BUSYBOX_VERSION
+ARG BUSYBOX_BINSH_VERSION
+ARG SSL_CLIENT_VERSION
+ARG LIBCRYPTO3_VERSION
+ARG LIBSSL3_VERSION
+
+RUN apk add --no-cache busybox="${BUSYBOX_VERSION}" busybox-binsh="${BUSYBOX_BINSH_VERSION}" ssl_client="${SSL_CLIENT_VERSION}" \
+        libcrypto3="${LIBCRYPTO3_VERSION}" libssl3="${LIBSSL3_VERSION}" \
+    && addgroup -g 65532 -S radinage && adduser -u 65532 -S radinage -G radinage
 
 COPY --from=rust-builder /usr/src/local/radinage/target/release/radinage-api /usr/local/bin/radinage-api
 COPY radinage-api/migrations /opt/radinage/migrations
@@ -84,8 +107,14 @@ FROM nginx:1.31.9-alpine3.24 AS webapp
 # (libxml2) until a newer nginx image ships it.
 # renovate: datasource=repology depName=alpine_3_24/libxml2 versioning=loose
 ARG LIBXML2_VERSION=2.13.9-r5
+ARG BUSYBOX_VERSION
+ARG BUSYBOX_BINSH_VERSION
+ARG SSL_CLIENT_VERSION
+ARG LIBCRYPTO3_VERSION
+ARG LIBSSL3_VERSION
 
-RUN apk add --no-cache libxml2="${LIBXML2_VERSION}" \
+RUN apk add --no-cache libxml2="${LIBXML2_VERSION}" busybox="${BUSYBOX_VERSION}" busybox-binsh="${BUSYBOX_BINSH_VERSION}" ssl_client="${SSL_CLIENT_VERSION}" \
+        libcrypto3="${LIBCRYPTO3_VERSION}" libssl3="${LIBSSL3_VERSION}" \
     && addgroup -g 65532 -S radinage && adduser -u 65532 -S radinage -G radinage \
     && mkdir -p /var/cache/nginx /var/run /etc/nginx/templates \
     && chown -R radinage:radinage /var/cache/nginx /var/run /etc/nginx/conf.d /etc/nginx/templates
