@@ -6,7 +6,7 @@ use crate::{
     error::{AppError, AppResult},
 };
 use chrono::{DateTime, Utc};
-use sqlx::{PgPool, Row, postgres::PgRow};
+use sqlx::{AssertSqlSafe, PgPool, Row, postgres::PgRow};
 use uuid::Uuid;
 
 /// User credentials returned from a database lookup.
@@ -432,10 +432,10 @@ impl UserRepository for PgUserRepository {
     }
 
     async fn list_access_tokens(&self, user_id: Uuid) -> AppResult<Vec<AccessToken>> {
-        let rows = sqlx::query(&format!(
+        let rows = sqlx::query(AssertSqlSafe(format!(
             "SELECT {ACCESS_TOKEN_COLUMNS} FROM access_tokens WHERE user_id = $1 \
              ORDER BY created_at DESC"
-        ))
+        )))
         .bind(user_id)
         .fetch_all(&self.pool)
         .await?;
@@ -457,10 +457,10 @@ impl UserRepository for PgUserRepository {
         token_hash: &[u8],
         prefix: &str,
     ) -> AppResult<AccessToken> {
-        let row = sqlx::query(&format!(
+        let row = sqlx::query(AssertSqlSafe(format!(
             "INSERT INTO access_tokens (user_id, name, token_hash, prefix, access, expires_at) \
              VALUES ($1, $2, $3, $4, $5, $6) RETURNING {ACCESS_TOKEN_COLUMNS}"
-        ))
+        )))
         .bind(user_id)
         .bind(&fields.name)
         .bind(token_hash)
