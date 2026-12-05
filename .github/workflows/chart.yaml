@@ -63,7 +63,7 @@ jobs:
       - name: package the chart
         env:
           VERSION: ${{ steps.version.outputs.version }}
-        run: helm package "$CHART_DIR" --version "$VERSION"
+        run: helm package "$CHART_DIR" --dependency-update --version "$VERSION"
 
       # actions/attest reads Docker's credentials only; Helm falls back to them.
       - name: log in to GHCR

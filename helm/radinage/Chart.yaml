@@ -4,3 +4,8 @@ description: A personal bank account tracking application
 type: application
 version: 1.9.0
 appVersion: "2.4.0"
+dependencies:
+  - name: oas2mcp
+    version: 1.2.0
+    repository: oci://ghcr.io/therealm-tech/charts
+    condition: oas2mcp.enabled

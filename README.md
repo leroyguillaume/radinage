@@ -22,6 +22,7 @@ Radinage keeps a record of your bank operations and compares them with the budge
 - **Forecast**, over a calendar year: starting from the balance of your imported checking accounts or from zero, actuals for past months (operations outside any budget counted as income or expense by their own sign), the current month's actuals plus what its budgets still expect, budgets beyond it, spending outside budgets at your average of the last three months, the daily amount you can still spend outside budgets without the year ending in deficit, whatever the account balance (negative when the budgets alone already do), and the month the balance would first turn negative. Selecting a month opens its breakdown budget by budget: what each one expects, what is already linked to it and what the forecast counts, then spending outside budgets.
 - **Statistics**: income, expenses, savings and balance over any range of months, net worth month by month stacked by account, and income and expenses by category.
 - **Multi-user**: sessions revoked on logout, an admin account and invitation links.
+- **Access tokens**: from the settings on a computer, create tokens, read-only or read-write, never expiring or expiring on a date you pick, to reach the API from a script or an AI without the webapp; revoke them there too. When the deployment turns MCP on, an MCP page shows how to connect Claude Code, Claude Desktop or another MCP client with one.
 - **Installable**: add the webapp to a phone's home screen (Safari on iOS: Share → Add to Home Screen; Chrome on Android or desktop: Install app) to open it full screen like a native app. A new version shows up as a prompt to reload; nothing is stored for offline use, so the app needs the network.
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the design and the reasoning behind it.
@@ -70,6 +71,9 @@ The API (`radinage-api`) reads its configuration from environment variables, or 
 | `MAX_IGNORE_RULES_PER_USER` | no | `100` | Maximum number of ignore rules per user |
 | `MAX_TRANSFER_RULES_PER_USER` | no | `100` | Maximum number of transfer rules per user |
 | `MAX_ACCOUNTS_PER_USER` | no | `20` | Maximum number of accounts per user |
+| `MAX_ACCESS_TOKENS_PER_USER` | no | `20` | Maximum number of access tokens per user, expired ones included |
+| `MCP_ENABLED` | no | `false` | Show the webapp's MCP page; requires `MCP_URL` |
+| `MCP_URL` | with `MCP_ENABLED` | — | Public URL of the MCP server clients connect to |
 | `LOG_FILTER` | no | `info` | `tracing` filter directive |
 | `LOG_JSON` | no | `false` | Emit logs as JSON |
 
@@ -154,6 +158,8 @@ kubectl create secret generic radinage-db --from-literal=url='postgresql://USER:
 ```bash
 helm install radinage oci://ghcr.io/leroyguillaume/charts/radinage --version 1.9.0 --set global.domain=radinage.example.com
 ```
+
+The chart can also deploy [oas2mcp](https://github.com/therealm-tech/oas2mcp), which exposes the API as an MCP server: set `oas2mcp.enabled=true` and give it an ingress through `oas2mcp.oas2mcp.ingress.*`. Its defaults assume a release named `radinage`. Separately, `apps.api.mcp.enabled=true` and `apps.api.mcp.url` turn on the API's MCP feature and tell it the server's public URL; the two settings do not depend on each other.
 
 Every chart value is documented in [helm/radinage/README.md](helm/radinage/README.md).
 

@@ -17,6 +17,7 @@ import {
 	IconListDetails,
 	IconLogout,
 	IconMenu2,
+	IconPlugConnected,
 	IconSearch,
 	IconSettings,
 	IconShieldLock,
@@ -33,7 +34,7 @@ import {
 import { type ComponentType, Fragment, type ReactNode, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { BrandLogo } from "@/components/BrandLogo";
-import { useBelowBreakpoint } from "@/lib/hooks";
+import { useBelowBreakpoint, useFeatures } from "@/lib/hooks";
 import { useAuthStore } from "@/stores/auth";
 import { useLastSearchStore } from "@/stores/last-search";
 import { useNavStore } from "@/stores/nav";
@@ -98,6 +99,12 @@ const categoriesNav: NavItem = {
 	activePrefix: "/categories",
 	labelKey: "nav.categories",
 	icon: IconTags,
+};
+const mcpNav: NavItem = {
+	to: "/mcp",
+	activePrefix: "/mcp",
+	labelKey: "nav.mcp",
+	icon: IconPlugConnected,
 };
 const settingsNav: NavItem = {
 	to: "/settings",
@@ -259,6 +266,8 @@ function NavMenu({
 }) {
 	const { t } = useTranslation();
 	const role = useAuthStore((s) => s.role);
+	const isMobile = useBelowBreakpoint("sm");
+	const mcp = useFeatures().data?.mcp;
 	return (
 		<>
 			<nav aria-label={t("nav.menu")} className="flex flex-col gap-0.5">
@@ -286,6 +295,13 @@ function NavMenu({
 				className="flex flex-col gap-0.5"
 				style={{ borderTop: `1px solid ${palette.divider}` }}
 			>
+				{mcp && !isMobile && (
+					<SideLink
+						item={mcpNav}
+						collapsed={collapsed}
+						onNavigate={onNavigate}
+					/>
+				)}
 				<SideLink
 					item={settingsNav}
 					collapsed={collapsed}

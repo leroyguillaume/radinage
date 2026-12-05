@@ -100,13 +100,13 @@ repos:
         files: ^Dockerfile$
       - id: trivy-chart
         name: trivy config (chart)
-        entry: trivy config --exit-code 1 --config-data .trivy helm/radinage
+        entry: bash -c 'helm dependency build helm/radinage && trivy config --exit-code 1 --config-data .trivy helm/radinage'
         language: system
         pass_filenames: false
         files: ^(helm/radinage/|\.trivy/|\.trivyignore$)
       - id: helm-lint
         name: helm lint
-        entry: helm lint helm/radinage
+        entry: bash -c 'helm dependency build helm/radinage && helm lint helm/radinage'
         language: system
         pass_filenames: false
         files: ^helm/

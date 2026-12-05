@@ -98,3 +98,37 @@ export function centsToDecimal(cents: number): string {
 	const abs = Math.abs(cents);
 	return `${sign}${Math.trunc(abs / 100)}.${String(abs % 100).padStart(2, "0")}`;
 }
+
+const RECENT_UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
+	["minute", 60],
+	["hour", 24],
+	["day", 7],
+];
+
+/** "il y a 2 h" for a moment of the past week, null for an older one. */
+export function formatTimeAgo(
+	iso: string,
+	now: Date,
+	locale: string,
+): string | null {
+	let elapsed = Math.max(1, (now.getTime() - Date.parse(iso)) / 60_000);
+	for (const [unit, perNext] of RECENT_UNITS) {
+		if (elapsed < perNext) {
+			return new Intl.RelativeTimeFormat(locale, { style: "short" }).format(
+				-Math.floor(elapsed),
+				unit,
+			);
+		}
+		elapsed /= perNext;
+	}
+	return null;
+}
+
+/** "5 mars 2027" in `locale` for an API timestamp, in local time. */
+export function formatDay(iso: string, locale: string): string {
+	return new Intl.DateTimeFormat(locale, {
+		day: "numeric",
+		month: "short",
+		year: "numeric",
+	}).format(new Date(iso));
+}

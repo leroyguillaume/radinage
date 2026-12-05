@@ -1,9 +1,12 @@
 use crate::{
-    domain::user::UserRole,
+    domain::{
+        access_token::{AccessToken, AccessTokenFields, TokenAccess},
+        user::UserRole,
+    },
     error::{AppError, AppResult},
 };
 use chrono::{DateTime, Utc};
-use sqlx::{PgPool, Row, postgres::PgRow};
+use sqlx::{AssertSqlSafe, PgPool, Row, postgres::PgRow};
 use uuid::Uuid;
 
 /// User credentials returned from a database lookup.
@@ -121,12 +124,71 @@ pub trait UserRepository: Send + Sync + 'static {
         &self,
         token_hash: &[u8],
     ) -> impl std::future::Future<Output = AppResult<()>> + Send;
+
+    /// List a user's access tokens, expired ones included, most recently created first.
+    fn list_access_tokens(
+        &self,
+        user_id: Uuid,
+    ) -> impl std::future::Future<Output = AppResult<Vec<AccessToken>>> + Send;
+
+    /// Count a user's access tokens, expired ones included.
+    fn count_access_tokens(
+        &self,
+        user_id: Uuid,
+    ) -> impl std::future::Future<Output = AppResult<i64>> + Send;
+
+    /// Store an access token under the SHA-256 of the token, with the characters shown of it.
+    fn create_access_token(
+        &self,
+        user_id: Uuid,
+        fields: &AccessTokenFields,
+        token_hash: &[u8],
+        prefix: &str,
+    ) -> impl std::future::Future<Output = AppResult<AccessToken>> + Send;
+
+    /// Delete one of a user's access tokens. Returns `false` when they have none with that id.
+    fn delete_access_token(
+        &self,
+        id: Uuid,
+        user_id: Uuid,
+    ) -> impl std::future::Future<Output = AppResult<bool>> + Send;
+
+    /// Find the owner of an unexpired access token, their current role and what the token
+    /// allows, recording that it was used.
+    fn find_access_token_user(
+        &self,
+        token_hash: &[u8],
+    ) -> impl std::future::Future<Output = AppResult<Option<(Uuid, UserRole, TokenAccess)>>> + Send;
 }
 
 fn parse_role(row: &PgRow) -> AppResult<UserRole> {
     let role: String = row.try_get("role")?;
     role.parse()
         .map_err(|_| AppError::Internal("invalid role in database".to_string()))
+}
+
+const ACCESS_TOKEN_COLUMNS: &str =
+    "id, user_id, name, prefix, access, expires_at, last_used_at, created_at";
+
+fn parse_access(row: &PgRow) -> AppResult<TokenAccess> {
+    row.try_get::<&str, _>("access")?
+        .parse()
+        .map_err(AppError::Internal)
+}
+
+fn row_to_access_token(row: &PgRow) -> AppResult<AccessToken> {
+    Ok(AccessToken {
+        id: row.try_get("id")?,
+        user_id: row.try_get("user_id")?,
+        fields: AccessTokenFields {
+            name: row.try_get("name")?,
+            access: parse_access(row)?,
+            expires_at: row.try_get("expires_at")?,
+        },
+        prefix: row.try_get("prefix")?,
+        last_used_at: row.try_get("last_used_at")?,
+        created_at: row.try_get("created_at")?,
+    })
 }
 
 /// PostgreSQL-backed user repository.
@@ -367,6 +429,87 @@ impl UserRepository for PgUserRepository {
             .execute(&self.pool)
             .await?;
         Ok(())
+    }
+
+    async fn list_access_tokens(&self, user_id: Uuid) -> AppResult<Vec<AccessToken>> {
+        let rows = sqlx::query(AssertSqlSafe(format!(
+            "SELECT {ACCESS_TOKEN_COLUMNS} FROM access_tokens WHERE user_id = $1 \
+             ORDER BY created_at DESC"
+        )))
+        .bind(user_id)
+        .fetch_all(&self.pool)
+        .await?;
+        rows.iter().map(row_to_access_token).collect()
+    }
+
+    async fn count_access_tokens(&self, user_id: Uuid) -> AppResult<i64> {
+        let row = sqlx::query("SELECT COUNT(*) AS n FROM access_tokens WHERE user_id = $1")
+            .bind(user_id)
+            .fetch_one(&self.pool)
+            .await?;
+        Ok(row.try_get("n")?)
+    }
+
+    async fn create_access_token(
+        &self,
+        user_id: Uuid,
+        fields: &AccessTokenFields,
+        token_hash: &[u8],
+        prefix: &str,
+    ) -> AppResult<AccessToken> {
+        let row = sqlx::query(AssertSqlSafe(format!(
+            "INSERT INTO access_tokens (user_id, name, token_hash, prefix, access, expires_at) \
+             VALUES ($1, $2, $3, $4, $5, $6) RETURNING {ACCESS_TOKEN_COLUMNS}"
+        )))
+        .bind(user_id)
+        .bind(&fields.name)
+        .bind(token_hash)
+        .bind(prefix)
+        .bind(fields.access.as_str())
+        .bind(fields.expires_at)
+        .fetch_one(&self.pool)
+        .await?;
+        row_to_access_token(&row)
+    }
+
+    async fn delete_access_token(&self, id: Uuid, user_id: Uuid) -> AppResult<bool> {
+        let result = sqlx::query("DELETE FROM access_tokens WHERE id = $1 AND user_id = $2")
+            .bind(id)
+            .bind(user_id)
+            .execute(&self.pool)
+            .await?;
+        Ok(result.rows_affected() > 0)
+    }
+
+    async fn find_access_token_user(
+        &self,
+        token_hash: &[u8],
+    ) -> AppResult<Option<(Uuid, UserRole, TokenAccess)>> {
+        let Some(row) = sqlx::query(
+            "SELECT u.id, u.role, t.access, \
+             t.last_used_at IS NULL OR t.last_used_at < now() - INTERVAL '1 minute' AS stale \
+             FROM access_tokens t JOIN users u ON u.id = t.user_id \
+             WHERE t.token_hash = $1 AND (t.expires_at IS NULL OR t.expires_at > now())",
+        )
+        .bind(token_hash)
+        .fetch_optional(&self.pool)
+        .await?
+        else {
+            return Ok(None);
+        };
+        // Rewriting the row on every request would cost a write per read; a minute is as
+        // precise as "last used" needs to be.
+        if row.try_get("stale")? {
+            sqlx::query("UPDATE access_tokens SET last_used_at = now() WHERE token_hash = $1")
+                .bind(token_hash)
+                .execute(&self.pool)
+                .await?;
+        }
+        Ok(Some((
+            row.try_get("id")?,
+            parse_role(&row)?,
+            parse_access(&row)?,
+        )))
     }
 }
 
@@ -847,6 +990,108 @@ mod tests {
         repo.delete(id).await.unwrap();
 
         assert_eq!(repo.find_session_user(b"token-hash").await.unwrap(), None);
+    }
+
+    fn token_fields(expires_at: Option<DateTime<Utc>>) -> AccessTokenFields {
+        AccessTokenFields {
+            name: "Claude Code".to_string(),
+            access: TokenAccess::Read,
+            expires_at,
+        }
+    }
+
+    async fn user_with_access_token(
+        repo: &PgUserRepository,
+        expires_at: Option<DateTime<Utc>>,
+    ) -> (Uuid, AccessToken) {
+        let id = Uuid::new_v4();
+        repo.create(id, "dave", "hash", UserRole::User)
+            .await
+            .unwrap();
+        let token = repo
+            .create_access_token(id, &token_fields(expires_at), b"token-hash", "rdn_12345678")
+            .await
+            .unwrap();
+        (id, token)
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn access_token_is_stored_and_listed_without_its_hash(pool: PgPool) {
+        let repo = PgUserRepository::new(pool);
+        let expires_at = in_an_hour().trunc_subsecs(6);
+        let (id, token) = user_with_access_token(&repo, Some(expires_at)).await;
+
+        assert_eq!(token.user_id, id);
+        assert_eq!(token.prefix, "rdn_12345678");
+        assert_eq!(token.fields, token_fields(Some(expires_at)));
+        assert_eq!(token.last_used_at, None);
+        assert_eq!(repo.list_access_tokens(id).await.unwrap(), vec![token]);
+        assert_eq!(repo.count_access_tokens(id).await.unwrap(), 1);
+        assert!(
+            repo.list_access_tokens(Uuid::new_v4())
+                .await
+                .unwrap()
+                .is_empty()
+        );
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn access_token_resolves_to_its_owner_and_records_its_use(pool: PgPool) {
+        let repo = PgUserRepository::new(pool);
+        let (id, _) = user_with_access_token(&repo, None).await;
+
+        let found = repo.find_access_token_user(b"token-hash").await.unwrap();
+        assert_eq!(found, Some((id, UserRole::User, TokenAccess::Read)));
+        let listed = repo.list_access_tokens(id).await.unwrap();
+        assert!(listed[0].last_used_at.is_some());
+        assert_eq!(repo.find_access_token_user(b"other").await.unwrap(), None);
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn access_token_use_is_recorded_at_most_once_a_minute(pool: PgPool) {
+        let repo = PgUserRepository::new(pool.clone());
+        let (id, _) = user_with_access_token(&repo, None).await;
+        let recent = Utc::now() - TimeDelta::seconds(30);
+        sqlx::query("UPDATE access_tokens SET last_used_at = $1")
+            .bind(recent)
+            .execute(&pool)
+            .await
+            .unwrap();
+
+        repo.find_access_token_user(b"token-hash").await.unwrap();
+
+        let listed = repo.list_access_tokens(id).await.unwrap();
+        assert_eq!(listed[0].last_used_at, Some(recent.trunc_subsecs(6)));
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn expired_access_token_is_not_found(pool: PgPool) {
+        let repo = PgUserRepository::new(pool);
+        user_with_access_token(&repo, Some(Utc::now() - TimeDelta::seconds(1))).await;
+
+        assert_eq!(
+            repo.find_access_token_user(b"token-hash").await.unwrap(),
+            None
+        );
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn access_token_is_deleted_only_by_its_owner(pool: PgPool) {
+        let repo = PgUserRepository::new(pool);
+        let (id, token) = user_with_access_token(&repo, None).await;
+
+        assert!(
+            !repo
+                .delete_access_token(token.id, Uuid::new_v4())
+                .await
+                .unwrap()
+        );
+        assert!(repo.delete_access_token(token.id, id).await.unwrap());
+        assert!(!repo.delete_access_token(token.id, id).await.unwrap());
+        assert_eq!(
+            repo.find_access_token_user(b"token-hash").await.unwrap(),
+            None
+        );
     }
 
     #[sqlx::test(migrations = "./migrations")]

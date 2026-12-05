@@ -17,10 +17,16 @@ import {
 import { createFileRoute } from "@tanstack/react-router";
 import { type FormEvent, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { AccessTokensSection } from "@/components/AccessTokensSection";
 import { IgnoreRulesSection } from "@/components/IgnoreRulesSection";
 import { PageHeader } from "@/components/PageHeader";
 import { ApiError } from "@/lib/api";
-import { useChangePassword, useExportData, useImportData } from "@/lib/hooks";
+import {
+	useBelowBreakpoint,
+	useChangePassword,
+	useExportData,
+	useImportData,
+} from "@/lib/hooks";
 import type { ExportDataResponse, ImportDataResponse } from "@/lib/types";
 
 export const Route = createFileRoute("/settings")({
@@ -33,6 +39,7 @@ export function SettingsPage() {
 	const exportData = useExportData();
 	const importData = useImportData();
 	const fileInputRef = useRef<HTMLInputElement>(null);
+	const isMobile = useBelowBreakpoint("sm");
 
 	const [currentPassword, setCurrentPassword] = useState("");
 	const [newPassword, setNewPassword] = useState("");
@@ -163,6 +170,8 @@ export function SettingsPage() {
 						</Stack>
 					</form>
 				</Paper>
+
+				{!isMobile && <AccessTokensSection />}
 
 				<IgnoreRulesSection />
 

@@ -4,8 +4,10 @@ import {
 	decimalToCents,
 	formatAmount,
 	formatCompactAmount,
+	formatDay,
 	formatIsoDate,
 	formatSignedAmount,
+	formatTimeAgo,
 	parseCents,
 	parseSignedCents,
 } from "@/lib/format";
@@ -90,5 +92,37 @@ describe("cents helpers", () => {
 		expect(decimalToCents("1234.56")).toBe(123456);
 		expect(centsToDecimal(-3005)).toBe("-30.05");
 		expect(centsToDecimal(7)).toBe("0.07");
+	});
+});
+
+describe("formatTimeAgo", () => {
+	const now = new Date("2026-12-05T12:00:00Z");
+
+	it("counts minutes, hours then days", () => {
+		expect(plain(formatTimeAgo("2026-12-05T11:58:00Z", now, "fr") ?? "")).toBe(
+			"il y a 2 min",
+		);
+		expect(plain(formatTimeAgo("2026-12-05T10:00:00Z", now, "fr") ?? "")).toBe(
+			"il y a 2 h",
+		);
+		expect(plain(formatTimeAgo("2026-12-02T12:00:00Z", now, "fr") ?? "")).toBe(
+			"il y a 3 j",
+		);
+	});
+
+	it("rounds the last minute up to one", () => {
+		expect(plain(formatTimeAgo("2026-12-05T11:59:50Z", now, "fr") ?? "")).toBe(
+			"il y a 1 min",
+		);
+	});
+
+	it("leaves moments older than a week to a date", () => {
+		expect(formatTimeAgo("2026-11-20T12:00:00Z", now, "fr")).toBeNull();
+	});
+});
+
+describe("formatDay", () => {
+	it("spells the month out short", () => {
+		expect(formatDay("2027-03-05T12:00:00Z", "fr")).toBe("5 mars 2027");
 	});
 });

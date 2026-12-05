@@ -28,11 +28,17 @@ const apiFetchMock = vi.mocked(apiFetch);
  */
 function mockApi(handler: (path: string) => Promise<unknown>) {
 	apiFetchMock.mockImplementation((path: string) =>
-		["/accounts", "/categories", "/ignore-rules", "/import-profiles"].includes(
-			path,
-		)
+		[
+			"/accounts",
+			"/categories",
+			"/ignore-rules",
+			"/import-profiles",
+			"/access-tokens",
+		].includes(path)
 			? Promise.resolve([])
-			: handler(path),
+			: path === "/features"
+				? Promise.resolve({ mcp: null })
+				: handler(path),
 	);
 }
 
