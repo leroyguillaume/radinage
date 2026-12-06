@@ -206,7 +206,7 @@ gh attestation verify oci://ghcr.io/leroyguillaume/radinage-webapp:2.5.0 --repo 
 ```
 
 ```bash
-gh attestation verify oci://ghcr.io/leroyguillaume/charts/radinage:1.9.0 --repo leroyguillaume/radinage
+gh attestation verify oci://ghcr.io/leroyguillaume/charts/radinage:1.10.0 --repo leroyguillaume/radinage
 ```
 
 The Helm chart reads the database connection string from an existing Secret, `radinage-db` with a `url` key by default:
@@ -216,7 +216,7 @@ kubectl create secret generic radinage-db --from-literal=url='postgresql://USER:
 ```
 
 ```bash
-helm install radinage oci://ghcr.io/leroyguillaume/charts/radinage --version 1.9.0 --set global.domain=radinage.example.com
+helm install radinage oci://ghcr.io/leroyguillaume/charts/radinage --version 1.10.0 --set global.domain=radinage.example.com
 ```
 
 The chart can also deploy [oas2mcp](https://github.com/therealm-tech/oas2mcp), which exposes the API as an MCP server: set `oas2mcp.enabled=true` and give it an ingress through `oas2mcp.oas2mcp.ingress.*`. Its defaults assume a release named `radinage`. Separately, `apps.api.mcp.enabled=true` and `apps.api.mcp.url` turn on the API's MCP feature and tell it the server's public URL; the two settings do not depend on each other.

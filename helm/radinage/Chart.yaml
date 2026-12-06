@@ -2,8 +2,8 @@ apiVersion: v2
 name: radinage
 description: A personal bank account tracking application
 type: application
-version: 1.9.0
-appVersion: "2.4.0"
+version: 1.10.0
+appVersion: "2.5.0"
 dependencies:
   - name: oas2mcp
     version: 1.2.0
