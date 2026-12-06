@@ -44,12 +44,12 @@ jobs:
           committed="$(sed -n 's/^version: //p' "$CHART_DIR/Chart.yaml")"
           if [ "$committed" != "$version" ]; then
             echo "Chart.yaml says ${committed} but the tag says ${version}." >&2
-            echo "Cut releases with scripts/release.sh --chart so the two stay in step." >&2
+            echo "Cut releases with scripts/release.sh chart so the two stay in step." >&2
             exit 1
           fi
           if [ "${version#*-}" = "$version" ] && ! grep -q -- "--version ${version}" README.md; then
             echo "README.md does not install chart ${version}." >&2
-            echo "Cut releases with scripts/release.sh --chart so the two stay in step." >&2
+            echo "Cut releases with scripts/release.sh chart so the two stay in step." >&2
             exit 1
           fi
           echo "version=${version}" >> "$GITHUB_OUTPUT"

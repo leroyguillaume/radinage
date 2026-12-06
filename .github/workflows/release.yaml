@@ -31,7 +31,7 @@ jobs:
           for committed in $cargo_versions $webapp_version; do
             if [ "$committed" != "$version" ]; then
               echo "The workspace says ${committed} but the tag says ${version}." >&2
-              echo "Cut releases with scripts/release.sh so the two stay in step." >&2
+              echo "Cut releases with scripts/release.sh app so the two stay in step." >&2
               exit 1
             fi
           done

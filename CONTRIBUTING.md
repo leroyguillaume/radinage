@@ -52,7 +52,7 @@ task test:api -- -p radinage-api matcher
 task test:webapp -- src/__tests__/budgets.test.tsx
 ```
 
-The webapp tests (Vitest + React Testing Library) run in jsdom and need nothing else. `task test:scripts` tests the scripts Renovate calls, offline, against package indexes it builds itself.
+The webapp tests (Vitest + React Testing Library) run in jsdom and need nothing else. `task test:scripts` tests the scripts under `scripts/`, offline: the ones Renovate calls against package indexes it builds itself, the release script against a throwaway repository with a local origin. It needs Rust, `jq` and `helm-docs`.
 
 Every new behaviour comes with tests, and every bug fix with a test that fails without it.
 
@@ -171,13 +171,15 @@ Releases are cut with `task release`, which runs [scripts/release.sh](scripts/re
 The application (tag `vX.Y.Z`, published by `release`):
 
 ```bash
-task release -- 0.2.0
+task release -- app --minor
 ```
 
 The chart (tag `chart-X.Y.Z`, published by `chart`), pinning `appVersion` to the latest `v*` tag unless `--app-version` says otherwise:
 
 ```bash
-task release -- --chart 0.2.0
+task release -- chart --patch
 ```
 
-The script bumps the versions, regenerates the chart README, commits, tags and asks before pushing. `task release -- --dry-run 0.2.0` shows what it would do. A pre-release such as `0.2.0-rc1` publishes images but no GitHub release.
+The artefact comes first, then either an explicit version (`task release -- app 0.2.0`) or one of `--major`, `--minor` and `--patch`, which increment the committed version. A bump flag refuses a committed pre-release: the release after `0.2.0-rc1` is given explicitly. A pre-release such as `0.2.0-rc1` publishes images but no GitHub release.
+
+The script bumps the versions, regenerates the chart README, commits, tags and asks before pushing. `--dry-run` shows what it would do.
