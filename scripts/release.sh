@@ -5,24 +5,28 @@ set -euo pipefail
 
 usage() {
 	cat <<'EOF'
-Usage: scripts/release.sh [--dry-run] VERSION
-       scripts/release.sh [--dry-run] --chart [--app-version VERSION] VERSION
+Usage: scripts/release.sh app   (VERSION | --major | --minor | --patch) [--dry-run]
+       scripts/release.sh chart (VERSION | --major | --minor | --patch)
+                                [--app-version VERSION] [--dry-run]
 
-Application release (tag vVERSION): bumps the Cargo workspace and the webapp.
-Chart release (tag chart-VERSION): bumps helm/radinage/Chart.yaml. appVersion
-defaults to the latest v* tag; --app-version pins another released one.
+app    tags vVERSION: bumps the Cargo workspace and the webapp.
+chart  tags chart-VERSION: bumps helm/radinage/Chart.yaml. appVersion defaults
+       to the latest v* tag; --app-version pins another released one.
+
+--major, --minor and --patch increment the committed version and reset the
+components below. They refuse a committed pre-release: give the VERSION.
 
 Options:
-  --chart              release the Helm chart instead of the application
-  --app-version V      appVersion to pin in the chart (must be a v* tag)
-  --dry-run            print what would change, change nothing
-  -h, --help           show this help
+  --major, --minor, --patch  bump that component of the committed version
+  --app-version VERSION      appVersion to pin in the chart (must be a v* tag)
+  --dry-run                  print what would change, change nothing
+  -h, --help                 show this help
 
 Examples:
-  scripts/release.sh 0.2.0
-  scripts/release.sh 0.2.0-rc1
-  scripts/release.sh --chart 0.2.0
-  scripts/release.sh --chart --app-version 0.1.0 0.1.1
+  scripts/release.sh app --minor
+  scripts/release.sh app 0.2.0-rc1
+  scripts/release.sh chart --patch
+  scripts/release.sh chart --app-version 0.1.0 0.1.1
 EOF
 }
 
@@ -31,16 +35,50 @@ die() {
 	exit 1
 }
 
-chart=false
+usage_error() {
+	echo "error: $*" >&2
+	usage >&2
+	exit 1
+}
+
+bumped() {
+	local current=$1 part=$2
+	[[ "$current" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]] ||
+		die "--$part needs a stable committed version, not $current: give the VERSION"
+	local major=${BASH_REMATCH[1]} minor=${BASH_REMATCH[2]} patch=${BASH_REMATCH[3]}
+	case "$part" in
+	major) echo "$((major + 1)).0.0" ;;
+	minor) echo "$major.$((minor + 1)).0" ;;
+	patch) echo "$major.$minor.$((patch + 1))" ;;
+	esac
+}
+
+[ $# -gt 0 ] || usage_error "name the artefact to release: app or chart"
+case "$1" in
+-h | --help)
+	usage
+	exit 0
+	;;
+app) chart=false ;;
+chart) chart=true ;;
+*) usage_error "unknown artefact '$1': app or chart" ;;
+esac
+shift
+
 dry_run=false
 app_version=""
 version=""
+bump=""
 
 while [ $# -gt 0 ]; do
 	case "$1" in
-	--chart) chart=true ;;
+	--major | --minor | --patch)
+		[ -z "$version$bump" ] || usage_error "give one VERSION or one bump flag, not both"
+		bump="${1#--}"
+		;;
 	--app-version)
-		[ $# -ge 2 ] || die "--app-version needs a value"
+		$chart || usage_error "--app-version only applies to chart"
+		[ $# -ge 2 ] || usage_error "--app-version needs a value"
 		app_version="$2"
 		shift
 		;;
@@ -49,9 +87,9 @@ while [ $# -gt 0 ]; do
 		usage
 		exit 0
 		;;
-	-*) die "unknown option: $1 (see --help)" ;;
+	-*) usage_error "unknown option: $1" ;;
 	*)
-		[ -z "$version" ] || die "only one VERSION is accepted"
+		[ -z "$version$bump" ] || usage_error "give one VERSION or one bump flag, not both"
 		version="$1"
 		;;
 	esac
@@ -59,9 +97,8 @@ while [ $# -gt 0 ]; do
 done
 
 semver='^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'
-[ -n "$version" ] || die "VERSION is required (see --help)"
-[[ "$version" =~ $semver ]] || die "VERSION must be semver, got '$version'"
-[ -z "$app_version" ] || $chart || die "--app-version only applies with --chart"
+[ -n "$version$bump" ] || usage_error "give a VERSION or one of --major, --minor, --patch"
+[ -z "$version" ] || [[ "$version" =~ $semver ]] || usage_error "VERSION must be semver, got '$version'"
 
 cd "$(git rev-parse --show-toplevel)"
 
@@ -77,6 +114,13 @@ git fetch --quiet --tags origin "$default_branch"
 	die "$branch is behind origin/$default_branch: pull first"
 
 if $chart; then
+	current="$(sed -n 's/^version: //p' "$chart_dir/Chart.yaml")"
+else
+	current="$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].version')"
+fi
+[ -z "$bump" ] || version="$(bumped "$current" "$bump")"
+
+if $chart; then
 	tag="chart-$version"
 	if [ -z "$app_version" ]; then
 		app_version="$(git tag --list 'v*' | sort -V | tail -n 1)"
@@ -85,17 +129,16 @@ if $chart; then
 	fi
 	git rev-parse --quiet --verify "refs/tags/v$app_version" >/dev/null ||
 		die "appVersion $app_version is not a released tag (v$app_version)"
-	current="$(sed -n 's/^version: //p' "$chart_dir/Chart.yaml")"
 	subject="chart: release $version"
 else
 	tag="v$version"
-	current="$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].version')"
 	subject="release $version"
 fi
 
 ! git rev-parse --quiet --verify "refs/tags/$tag" >/dev/null || die "tag $tag already exists"
 
 if $dry_run; then
+	if $chart; then echo "artefact:        chart"; else echo "artefact:        app"; fi
 	echo "current version: $current"
 	echo "target version:  $version"
 	! $chart || echo "appVersion:      $app_version"

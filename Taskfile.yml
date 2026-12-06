@@ -46,9 +46,10 @@ tasks:
       - npm test -- {{.CLI_ARGS}}
 
   test:scripts:
-    desc: Run the tests of the scripts Renovate calls
+    desc: Run the tests of scripts/
     cmds:
       - scripts/alpine-pins.test.sh
+      - scripts/release.test.sh
 
   build:
     desc: Build the API and the webapp
