@@ -20,7 +20,7 @@ export function AuthLayout({ children }: AuthLayoutProps) {
 	const isMobile = useBelowBreakpoint("md");
 
 	return (
-		<div className="flex h-full flex-col overflow-auto md:flex-row">
+		<div className="auth-layout flex h-full flex-col overflow-auto md:flex-row">
 			<Box
 				component="aside"
 				bg="forest.7"

@@ -16,6 +16,19 @@
 		env(safe-area-inset-left);
 }
 
+/* iOS 26 blurs the status-bar band into the content below it: painting the band
+   the colour of the page's top edge leaves that blur nothing to show. */
+.app-shell:has(.mobile-header) {
+	background: var(--mantine-color-white);
+}
+
+/* AuthLayout stacks its green aside on top below md. */
+@media (max-width: 61.99em) {
+	.app-shell:has(.auth-layout) {
+		background: var(--mantine-color-forest-7);
+	}
+}
+
 .tabular-nums {
 	font-variant-numeric: tabular-nums;
 }

@@ -431,6 +431,7 @@ function RootLayout() {
 				{isAuthenticated && isMobile && (
 					<Box
 						component="header"
+						className="mobile-header"
 						bg={palette.surface}
 						px="md"
 						py={6}
