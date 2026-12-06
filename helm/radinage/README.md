@@ -8,7 +8,7 @@ A personal bank account tracking application
 
 | Repository | Name | Version |
 |------------|------|---------|
-| oci://ghcr.io/therealm-tech/charts | oas2mcp | 1.2.0 |
+| oci://ghcr.io/therealm-tech/charts | oas2mcp | 1.3.0 |
 
 ## Values
 
@@ -135,12 +135,13 @@ A personal bank account tracking application
 | ingress.defaultBackend | string | `"webapp"` | Default backend app (must match a key in `apps`) |
 | ingress.enabled | bool | `false` | Enable the Ingress resource |
 | ingress.tls | list | `[]` | TLS configuration |
-| oas2mcp | object | `{"enabled":false,"oas2mcp":{"baseUrl":"http://radinage-api:3000/api","openapi":{"url":"http://radinage-api:3000/api/openapi.json"},"operations":{"excludeTags":["Auth","Users","Access tokens"]},"upstream":{"forwardHeaders":["Authorization"]}}}` | [oas2mcp](https://github.com/therealm-tech/oas2mcp) subchart, which exposes the API as an MCP server. Independent of `apps.api.mcp.enabled`. Its own values live under `oas2mcp.oas2mcp` |
+| oas2mcp | object | `{"enabled":false,"oas2mcp":{"baseUrl":"http://radinage-api:3000/api","openapi":{"url":"http://radinage-api:3000/api/openapi.json"},"operations":{"excludeRegex":["^(importOperations|previewImport|importData)$"],"excludeTags":["Auth","Users","Access tokens"]},"upstream":{"forwardHeaders":["Authorization"]}}}` | [oas2mcp](https://github.com/therealm-tech/oas2mcp) subchart, which exposes the API as an MCP server. Independent of `apps.api.mcp.enabled`. Its own values live under `oas2mcp.oas2mcp` |
 | oas2mcp.enabled | bool | `false` | Deploy oas2mcp |
 | oas2mcp.oas2mcp.baseUrl | string | `"http://radinage-api:3000/api"` | Upstream base URL tool calls are sent to. The document's `servers` is a relative path, so it is set explicitly; same release-name, port and `rootPath` assumptions as `openapi.url` |
 | oas2mcp.oas2mcp.openapi | object | `{"url":"http://radinage-api:3000/api/openapi.json"}` | OpenAPI document served as MCP tools |
 | oas2mcp.oas2mcp.openapi.url | string | `"http://radinage-api:3000/api/openapi.json"` | URL of the API's OpenAPI document. Not templated: the default assumes a release named `radinage`, the default API port and the default `apps.api.rootPath` |
-| oas2mcp.oas2mcp.operations | object | `{"excludeTags":["Auth","Users","Access tokens"]}` | Filters on the operations exposed as tools |
+| oas2mcp.oas2mcp.operations | object | `{"excludeRegex":["^(importOperations|previewImport|importData)$"],"excludeTags":["Auth","Users","Access tokens"]}` | Filters on the operations exposed as tools |
+| oas2mcp.oas2mcp.operations.excludeRegex | list | `["^(importOperations|previewImport|importData)$"]` | Operation names that are not exposed as tools: the file uploads, whose content would have to go through the model's context |
 | oas2mcp.oas2mcp.operations.excludeTags | list | `["Auth","Users","Access tokens"]` | Operation tags that are not exposed as tools |
 | oas2mcp.oas2mcp.upstream | object | `{"forwardHeaders":["Authorization"]}` | Upstream API settings |
 | oas2mcp.oas2mcp.upstream.forwardHeaders | list | `["Authorization"]` | Request headers of the MCP client forwarded to the API, so each caller acts with its own access token |

@@ -368,3 +368,6 @@ oas2mcp:
         - Auth
         - Users
         - Access tokens
+      # -- (list) Operation names that are not exposed as tools: the file uploads, whose content would have to go through the model's context
+      excludeRegex:
+        - ^(importOperations|previewImport|importData)$
