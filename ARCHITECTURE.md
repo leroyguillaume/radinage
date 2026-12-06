@@ -103,8 +103,8 @@ local PostgreSQL.
 **oas2mcp** ([ADR-0002](docs/adr/0002-expose-the-api-over-mcp-through-oas2mcp.md))
 is not built here: the chart deploys its published chart as a dependency when
 `oas2mcp.enabled` is set. It turns each operation of the API's `/openapi.json`
-into an MCP tool, except those tagged `Auth`, `Users` and `Access tokens`, and
-relays the client's `Authorization` header unchanged, so every tool call is
+into an MCP tool, except those tagged `Auth`, `Users` and `Access tokens` and
+the file uploads, whose content would have to go through the model, and relays the client's `Authorization` header unchanged, so every tool call is
 authorized by the API against the caller's access token. The webapp's MCP page
 shows the server's URL from the API's `MCP_URL`, set independently of whether
 the chart deploys oas2mcp.

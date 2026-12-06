@@ -6,6 +6,6 @@ version: 1.10.0
 appVersion: "2.5.0"
 dependencies:
   - name: oas2mcp
-    version: 1.2.0
+    version: 1.3.0
     repository: oci://ghcr.io/therealm-tech/charts
     condition: oas2mcp.enabled
