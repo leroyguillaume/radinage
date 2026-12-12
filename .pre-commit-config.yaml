@@ -40,7 +40,7 @@ repos:
         exclude: ^helm/radinage/templates/
 
   - repo: https://github.com/hadolint/hadolint
-    rev: v2.15.1
+    rev: v2.16.1
     hooks:
       - id: hadolint
 
@@ -50,7 +50,7 @@ repos:
       - id: actionlint
 
   - repo: https://github.com/renovatebot/pre-commit-hooks
-    rev: 47812133e5659bb5e4931623fb8df25fd506eb3b  # frozen: 45.16.1
+    rev: 71639dfa34711d2de2aac8ef42f529b140177290  # frozen: 45.30.6
     hooks:
       - id: renovate-config-validator
         args:
