@@ -174,12 +174,7 @@ impl TryFrom<AccountRequest> for AccountFields {
     type Error = AppError;
 
     fn try_from(body: AccountRequest) -> AppResult<Self> {
-        let name = body.name.trim().to_string();
-        if name.is_empty() || name.chars().count() > MAX_NAME_LEN {
-            return Err(AppError::BadRequest(format!(
-                "name must be 1 to {MAX_NAME_LEN} characters"
-            )));
-        }
+        let name = super::trimmed_text(&body.name, "name", MAX_NAME_LEN)?;
         if body.imported && body.kind != AccountKind::Checking {
             return Err(AppError::BadRequest(
                 "only a checking account can be imported".to_string(),
