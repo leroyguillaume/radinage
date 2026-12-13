@@ -1,8 +1,9 @@
 import { create } from "zustand";
 import { ApiError, apiFetch } from "@/lib/api";
+import { readStorage, removeStorage, writeStorage } from "@/lib/storage";
 import { useLastSearchStore } from "@/stores/last-search";
 
-interface LoginResponse {
+export interface Session {
 	token: string;
 	role: string;
 }
@@ -12,38 +13,34 @@ interface AuthState {
 	role: string | null;
 	isAuthenticated: boolean;
 	login: (username: string, password: string) => Promise<void>;
+	/** Keep a session the API opened, such as on account activation. */
+	startSession: (session: Session) => void;
 	/** Revoke the session on the API, then forget it here. */
 	signOut: () => Promise<void>;
 	/** Forget the session here only, for a token the API already rejects. */
 	logout: () => void;
 }
 
-function getStoredValue(key: string): string | null {
-	try {
-		return globalThis.localStorage?.getItem(key) ?? null;
-	} catch {
-		return null;
-	}
-}
+const TOKEN_KEY = "auth_token";
+const ROLE_KEY = "auth_role";
 
 export const useAuthStore = create<AuthState>((set, get) => ({
-	token: getStoredValue("auth_token"),
-	role: getStoredValue("auth_role"),
-	isAuthenticated: getStoredValue("auth_token") !== null,
+	token: readStorage(TOKEN_KEY),
+	role: readStorage(ROLE_KEY),
+	isAuthenticated: readStorage(TOKEN_KEY) !== null,
 
 	login: async (username: string, password: string) => {
-		const data = await apiFetch<LoginResponse>("/auth/login", {
+		const session = await apiFetch<Session>("/auth/login", {
 			method: "POST",
 			body: JSON.stringify({ username, password }),
 		});
+		get().startSession(session);
+	},
 
-		try {
-			globalThis.localStorage?.setItem("auth_token", data.token);
-			globalThis.localStorage?.setItem("auth_role", data.role);
-		} catch {
-			// localStorage may not be available
-		}
-		set({ token: data.token, role: data.role, isAuthenticated: true });
+	startSession: ({ token, role }) => {
+		writeStorage(TOKEN_KEY, token);
+		writeStorage(ROLE_KEY, role);
+		set({ token, role, isAuthenticated: true });
 	},
 
 	signOut: async () => {
@@ -56,12 +53,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 	},
 
 	logout: () => {
-		try {
-			globalThis.localStorage?.removeItem("auth_token");
-			globalThis.localStorage?.removeItem("auth_role");
-		} catch {
-			// localStorage may not be available
-		}
+		removeStorage(TOKEN_KEY);
+		removeStorage(ROLE_KEY);
 		useLastSearchStore.getState().clear();
 		set({ token: null, role: null, isAuthenticated: false });
 	},

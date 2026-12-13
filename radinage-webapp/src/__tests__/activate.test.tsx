@@ -11,6 +11,7 @@ import userEvent from "@testing-library/user-event";
 import { type FormEvent, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "@/i18n";
+import { type Session, useAuthStore } from "@/stores/auth";
 
 vi.mock("@/lib/api", () => ({
 	ApiError: class ApiError extends Error {
@@ -28,6 +29,7 @@ const { apiFetch, ApiError } = await import("@/lib/api");
 const apiFetchMock = vi.mocked(apiFetch);
 
 function TestActivatePage({ token }: { token?: string }) {
+	const startSession = useAuthStore((s) => s.startSession);
 	const [password, setPassword] = useState("");
 	const [confirmPassword, setConfirmPassword] = useState("");
 	const [error, setError] = useState<string | null>(null);
@@ -52,14 +54,8 @@ function TestActivatePage({ token }: { token?: string }) {
 			const data = (await apiFetch("/auth/activate", {
 				method: "POST",
 				body: JSON.stringify({ token, password }),
-			})) as { token: string; role: string };
-
-			try {
-				globalThis.localStorage?.setItem("auth_token", data.token);
-				globalThis.localStorage?.setItem("auth_role", data.role);
-			} catch {
-				// localStorage may not be available
-			}
+			})) as Session;
+			startSession(data);
 
 			setSuccess(true);
 		} catch (err) {
@@ -120,11 +116,8 @@ function createTestRouter(token?: string) {
 }
 
 beforeEach(() => {
-	try {
-		globalThis.localStorage?.clear();
-	} catch {
-		// localStorage may not be available
-	}
+	localStorage.clear();
+	useAuthStore.setState({ token: null, role: null, isAuthenticated: false });
 	apiFetchMock.mockReset();
 });
 

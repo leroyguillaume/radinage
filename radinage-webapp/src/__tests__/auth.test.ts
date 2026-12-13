@@ -70,6 +70,23 @@ describe("useAuthStore", () => {
 		expect(useAuthStore.getState().isAuthenticated).toBe(false);
 	});
 
+	it("startSession signs in with the given session", () => {
+		useAuthStore.getState().startSession({ token: "activated", role: "user" });
+
+		expect(useAuthStore.getState()).toMatchObject({
+			token: "activated",
+			role: "user",
+			isAuthenticated: true,
+		});
+	});
+
+	it("startSession keeps the session across page loads", () => {
+		useAuthStore.getState().startSession({ token: "activated", role: "user" });
+
+		expect(localStorage.getItem("auth_token")).toBe("activated");
+		expect(localStorage.getItem("auth_role")).toBe("user");
+	});
+
 	it("logout clears state", async () => {
 		// First login
 		apiFetchMock.mockResolvedValue({ token: "t", role: "r" });

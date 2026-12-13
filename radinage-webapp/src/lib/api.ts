@@ -1,3 +1,5 @@
+import { readStorage } from "@/lib/storage";
+
 const API_BASE_URL = import.meta.env.VITE_API_URL ?? "/api";
 
 export class ApiError extends Error {
@@ -14,7 +16,7 @@ export async function apiFetch<T>(
 	path: string,
 	options: RequestInit = {},
 ): Promise<T> {
-	const token = localStorage.getItem("auth_token");
+	const token = readStorage("auth_token");
 	const headers = new Headers(options.headers);
 
 	if (token) {
