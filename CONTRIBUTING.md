@@ -88,7 +88,7 @@ The hook list is [.pre-commit-config.yaml](.pre-commit-config.yaml). Formatters 
 
 | Hook | Fix |
 | --- | --- |
-| `mise-fmt` | after changing a tool in [mise.toml](mise.toml), run `mise lock` too |
+| `mise-fmt` | after changing a tool in [mise.toml](mise.toml), run `mise lock` too; it writes a PyPI tool's lock under `.mise/locks/`, commit it |
 | `helm-docs` | regenerates the chart README from `values.yaml` and its `README.md.gotmpl` template; commit the result |
 | `renovate-config-validator` | `npx --package renovate renovate-config-validator --migrate` rewrites a stale key |
 | `sqlfluff-lint` | `sqlfluff fix <file>`; configured in [.sqlfluff](.sqlfluff) |
@@ -114,11 +114,11 @@ Migrations 001 to 011 are excluded from `sqlfluff`: the API checksums every appl
 
 `quality` and `security` run on every PR and must be green to merge. `build` only runs when the images' sources change, and `scorecard` and `renovate` never run on a PR, so none of them is a merge requirement.
 
-Only runs on `main` save the Rust build cache and the Docker layer cache; every other run, PRs and release tags included, reads `main`'s. GitHub lets a PR read its own caches and the default branch's, nobody else's, so a PR-saved cache only ever serves that PR's reruns, while its few gigabytes evict `main`'s from the repository's 10 GB quota.
+Only runs on `main` save the Rust build cache and the Docker layer cache; PRs read `main`'s. A PR-saved cache would only serve that PR's reruns, while its few gigabytes evict `main`'s from the repository's 10 GB quota. Publishing runs restore no build cache (`cache-mode: none` in `release` and `chart`, no `cache-from` when `build` pushes), so no cached layer reaches a published image.
 
 Every job installs its tools with mise from [mise.lock](mise.lock), which records each download's checksum, and runs the same tasks as a contributor.
 
-The workflows use the built-in `GITHUB_TOKEN`, except `renovate`. Pushing images and the chart needs `packages: write`, granted only to the jobs that publish. A PR from a fork gets a read-only token, so its `security` run cannot upload results to code scanning; the scan itself still runs.
+The workflows use the built-in `GITHUB_TOKEN`, except `renovate`. Checkouts set `persist-credentials: false`, so the token never stays in `.git/config`. Pushing images and the chart needs `packages: write`, granted only to the jobs that publish. A PR from a fork gets a read-only token, so its `security` run cannot upload results to code scanning; the scan itself still runs.
 
 ### Dependency updates
 

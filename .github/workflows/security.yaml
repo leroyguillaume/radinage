@@ -16,9 +16,6 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  TRIVY_VERSION: v0.75.0
-
 jobs:
   filesystem:
     name: filesystem
@@ -29,11 +26,19 @@ jobs:
     steps:
       - name: check out the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: install Trivy
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          cache: false
+          install_args: trivy
 
       - name: scan the lockfiles and secrets
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          version: ${{ env.TRIVY_VERSION }}
+          skip-setup-trivy: true
           cache: true
           scan-type: fs
           scan-ref: .
@@ -46,7 +51,7 @@ jobs:
         if: always()
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          version: ${{ env.TRIVY_VERSION }}
+          skip-setup-trivy: true
           cache: true
           scan-type: fs
           scan-ref: .
@@ -81,6 +86,7 @@ jobs:
       - name: check out the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
 
       - name: find the latest stable release
@@ -93,10 +99,16 @@ jobs:
           fi
           echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
 
+      - name: install Trivy
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          cache: false
+          install_args: trivy
+
       - name: scan the published image
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          version: ${{ env.TRIVY_VERSION }}
+          skip-setup-trivy: true
           cache: true
           image-ref: ghcr.io/${{ github.repository }}-${{ matrix.target }}:${{ steps.release.outputs.version }}
           exit-code: '1'
@@ -107,7 +119,7 @@ jobs:
         if: always()
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          version: ${{ env.TRIVY_VERSION }}
+          skip-setup-trivy: true
           cache: true
           image-ref: ghcr.io/${{ github.repository }}-${{ matrix.target }}:${{ steps.release.outputs.version }}
           format: sarif

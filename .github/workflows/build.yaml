@@ -54,7 +54,6 @@ concurrency:
 
 env:
   IMAGE_PREFIX: ghcr.io/${{ github.repository }}
-  TRIVY_VERSION: v0.75.0
 
 jobs:
   image:
@@ -77,6 +76,8 @@ jobs:
     steps:
       - name: check out the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
@@ -96,7 +97,10 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           tags: radinage-${{ matrix.target }}:scan
           load: true
-          cache-from: type=gha,scope=${{ matrix.target }}-${{ matrix.platform.arch }}
+          cache-from: >-
+            ${{ !inputs.push
+            && format('type=gha,scope={0}-{1}', matrix.target, matrix.platform.arch)
+            || '' }}
           # Only main writes: a PR's cache is readable by that PR alone, and its
           # gigabytes of layers evict main's from the 10 GB repository quota.
           cache-to: >-
@@ -104,10 +108,16 @@ jobs:
             && format('type=gha,mode=max,scope={0}-{1}', matrix.target, matrix.platform.arch)
             || '' }}
 
+      - name: install Trivy
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          cache: false
+          install_args: trivy
+
       - name: scan the image
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          version: ${{ env.TRIVY_VERSION }}
+          skip-setup-trivy: true
           cache: true
           image-ref: radinage-${{ matrix.target }}:scan
           exit-code: '1'
@@ -131,7 +141,6 @@ jobs:
           target: ${{ matrix.target }}
           platforms: linux/${{ matrix.platform.arch }}
           labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha,scope=${{ matrix.target }}-${{ matrix.platform.arch }}
           outputs: type=image,"name=${{ env.IMAGE_PREFIX }}-${{ matrix.target }}",push-by-digest=true,name-canonical=true,push=true
 
       - name: export the digest
