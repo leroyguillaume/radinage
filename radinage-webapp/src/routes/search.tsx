@@ -199,7 +199,6 @@ function SegmentedField<T extends string>({
 				value={value ?? defaultValue}
 				onChange={(next) => onChange(choices.find((c) => c === next))}
 				data={options}
-				styles={{ label: { minHeight: 40, alignContent: "center" } }}
 			/>
 		</Input.Wrapper>
 	);
@@ -248,7 +247,6 @@ function DateBoundsField({
 					<Button
 						key={preset}
 						size="xs"
-						mih={44}
 						radius="xl"
 						variant={preset === activePreset ? "light" : "default"}
 						aria-pressed={preset === activePreset}
@@ -955,6 +953,7 @@ function SearchPage() {
 								rightSection={
 									labelInput && (
 										<CloseButton
+											size={44}
 											aria-label={t("search.clearLabel")}
 											onClick={() => setLabelInput("")}
 										/>
@@ -1045,7 +1044,6 @@ function SearchPage() {
 								{selectedIds === null && (
 									<Button
 										variant="default"
-										h={44}
 										mr="auto"
 										leftSection={<IconListCheck size={18} />}
 										onClick={() => setSelectedIds(new Set())}

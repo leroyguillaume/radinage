@@ -17,6 +17,7 @@ import {
 	within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { PHONE_WIDTH, setViewportWidth } from "@/__tests__/viewport";
 import { i18n } from "@/i18n";
 import type {
 	AccountResponse,
@@ -28,7 +29,6 @@ import type {
 } from "@/lib/types";
 import { useLastSearchStore } from "@/stores/last-search";
 import { theme } from "@/theme";
-import { PHONE_WIDTH, setViewportWidth } from "./viewport";
 
 vi.mock("@/lib/api", () => ({
 	ApiError: class ApiError extends Error {

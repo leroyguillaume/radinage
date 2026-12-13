@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import css from "../styles.css?raw";
+import css from "@/styles.css?raw";
 
 describe("modal sizes", () => {
 	it("widens every named Mantine modal size on desktop only", () => {

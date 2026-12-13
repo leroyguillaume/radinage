@@ -1,10 +1,11 @@
 import { Alert, Button, PasswordInput, Stack, Title } from "@mantine/core";
 import { IconAlertCircle, IconCheck } from "@tabler/icons-react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AuthLayout } from "@/components/AuthLayout";
 import { ApiError, apiFetch } from "@/lib/api";
+import { type Session, useAuthStore } from "@/stores/auth";
 
 interface ActivateSearch {
 	token?: string;
@@ -19,14 +20,11 @@ export const Route = createFileRoute("/activate")({
 	}),
 });
 
-interface ActivateApiResponse {
-	token: string;
-	role: string;
-}
-
 function ActivatePage() {
 	const { t } = useTranslation();
 	const { token, reset } = Route.useSearch();
+	const navigate = useNavigate();
+	const startSession = useAuthStore((s) => s.startSession);
 
 	const [password, setPassword] = useState("");
 	const [confirmPassword, setConfirmPassword] = useState("");
@@ -55,23 +53,14 @@ function ActivatePage() {
 
 		setLoading(true);
 		try {
-			const data = await apiFetch<ActivateApiResponse>("/auth/activate", {
+			const session = await apiFetch<Session>("/auth/activate", {
 				method: "POST",
 				body: JSON.stringify({ token, password }),
 			});
-
-			try {
-				globalThis.localStorage?.setItem("auth_token", data.token);
-				globalThis.localStorage?.setItem("auth_role", data.role);
-			} catch {
-				// localStorage may not be available
-			}
+			startSession(session);
 
 			setSuccess(true);
-			setTimeout(() => {
-				// Force a full page load so the auth store re-hydrates from localStorage
-				window.location.href = "/";
-			}, 1500);
+			setTimeout(() => navigate({ to: "/" }), 1500);
 		} catch (err) {
 			if (err instanceof ApiError && err.status === 404) {
 				setError(t("activate.errorInvalidToken"));

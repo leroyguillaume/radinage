@@ -1,7 +1,11 @@
 import {
+	Button,
+	Chip,
 	type CSSVariablesResolver,
 	createTheme,
+	getSize,
 	type MantineColorsTuple,
+	rem,
 } from "@mantine/core";
 
 // Shade 7 is the logo outline green, used for actions and strong text.
@@ -75,6 +79,9 @@ export function fitToCard(px: number): string {
 	return `min(${px}px, 14cqi)`;
 }
 
+/** Smallest height and width of anything a finger has to hit. */
+const TOUCH_TARGET = 44;
+
 export const headingFont =
 	"'Bricolage Grotesque Variable', 'Plus Jakarta Sans Variable', sans-serif";
 
@@ -90,7 +97,39 @@ export const theme = createTheme({
 	components: {
 		Paper: { defaultProps: { radius: "xl", withBorder: true, p: "lg" } },
 		Card: { defaultProps: { radius: "xl", withBorder: true } },
-		Button: { defaultProps: { size: "md" } },
+		Button: Button.extend({
+			defaultProps: { size: "md" },
+			vars: (_theme, { size }) => ({
+				root: {
+					"--button-height": `max(${rem(TOUCH_TARGET)}, ${getSize(size, "button-height")})`,
+				},
+			}),
+		}),
+		Chip: Chip.extend({
+			vars: () => ({ root: { "--chip-size": rem(TOUCH_TARGET) } }),
+		}),
+		SegmentedControl: {
+			styles: {
+				label: {
+					minHeight: rem(TOUCH_TARGET),
+					display: "grid",
+					alignContent: "center",
+				},
+			},
+		},
+		ModalCloseButton: { defaultProps: { size: TOUCH_TARGET } },
+		DrawerCloseButton: { defaultProps: { size: TOUCH_TARGET } },
+		// Alert hard-codes a 16px close button: grow its hit area and pull the
+		// margins back in so the title row keeps its height.
+		Alert: {
+			styles: {
+				closeButton: {
+					width: rem(TOUCH_TARGET),
+					height: rem(TOUCH_TARGET),
+					margin: rem((16 - TOUCH_TARGET) / 2),
+				},
+			},
+		},
 		// Inputs stay at md (16px text): iOS Safari zooms into any input
 		// focused with smaller text, and does not zoom back out.
 		TextInput: { defaultProps: { size: "md" } },

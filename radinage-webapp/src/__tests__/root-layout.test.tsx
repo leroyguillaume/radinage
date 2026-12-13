@@ -10,13 +10,13 @@ import {
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { PHONE_WIDTH, setViewportWidth } from "@/__tests__/viewport";
 import { i18n } from "@/i18n";
 import { Route as RootRoute } from "@/routes/__root";
 import { useAuthStore } from "@/stores/auth";
 import { useLastSearchStore } from "@/stores/last-search";
 import { useNavStore } from "@/stores/nav";
 import { theme } from "@/theme";
-import { PHONE_WIDTH, setViewportWidth } from "./viewport";
 
 function renderLayout(path: string) {
 	const rootRoute = createRootRoute({ component: RootRoute.options.component });

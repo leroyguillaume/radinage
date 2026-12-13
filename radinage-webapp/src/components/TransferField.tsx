@@ -73,9 +73,6 @@ export function TransferField({
 						value: n,
 						label: t(`transfers.natures.${n}`),
 					}))}
-					styles={{
-						label: { minHeight: 36, display: "grid", alignContent: "center" },
-					}}
 				/>
 			</Stack>
 			{nature === "transfer" && (
@@ -245,7 +242,6 @@ function Counterpart({
 								</Stack>
 								<Button
 									variant="light"
-									h={44}
 									leftSection={<IconLink size={16} />}
 									onClick={() => onLink(candidate.id)}
 									aria-label={t("transfers.linkTo", { label: candidate.label })}

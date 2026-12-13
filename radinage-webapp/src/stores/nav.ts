@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { readStorage, writeStorage } from "@/lib/storage";
 
 const COLLAPSED_KEY = "nav_collapsed";
 
@@ -8,24 +9,12 @@ interface NavState {
 	toggleCollapsed: () => void;
 }
 
-function readCollapsed(): boolean {
-	try {
-		return globalThis.localStorage?.getItem(COLLAPSED_KEY) === "true";
-	} catch {
-		return false;
-	}
-}
-
 export const useNavStore = create<NavState>((set, get) => ({
-	collapsed: readCollapsed(),
+	collapsed: readStorage(COLLAPSED_KEY) === "true",
 
 	toggleCollapsed: () => {
 		const collapsed = !get().collapsed;
-		try {
-			globalThis.localStorage?.setItem(COLLAPSED_KEY, String(collapsed));
-		} catch {
-			// localStorage may not be available
-		}
+		writeStorage(COLLAPSED_KEY, String(collapsed));
 		set({ collapsed });
 	},
 }));

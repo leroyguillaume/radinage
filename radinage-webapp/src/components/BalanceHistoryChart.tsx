@@ -135,7 +135,7 @@ export function BalanceHistoryChart({
 							dataKey="balance"
 							name={t("accounts.detail.legend.read")}
 							fill={LINE}
-							stroke="#ffffff"
+							stroke={palette.surface}
 							strokeWidth={2}
 							isAnimationActive={false}
 						/>

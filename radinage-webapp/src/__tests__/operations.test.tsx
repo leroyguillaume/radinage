@@ -18,6 +18,8 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { selectMantineOption } from "@/__tests__/mantine";
+import { PHONE_WIDTH, setViewportWidth } from "@/__tests__/viewport";
 import { i18n } from "@/i18n";
 import type {
 	AccountResponse,
@@ -32,8 +34,6 @@ import type {
 import { useLastSearchStore } from "@/stores/last-search";
 import { useOperationSectionsStore } from "@/stores/operation-sections";
 import { theme } from "@/theme";
-import { selectMantineOption } from "./mantine";
-import { PHONE_WIDTH, setViewportWidth } from "./viewport";
 
 vi.mock("@/lib/api", () => ({
 	ApiError: class ApiError extends Error {

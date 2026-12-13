@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { readStorage, writeStorage } from "@/lib/storage";
 
 const STORAGE_KEY = "operations_open_sections";
 
@@ -10,7 +11,7 @@ interface OperationSectionsState {
 
 function readOpen(): string[] {
 	try {
-		const stored = globalThis.localStorage?.getItem(STORAGE_KEY);
+		const stored = readStorage(STORAGE_KEY);
 		const parsed: unknown = stored ? JSON.parse(stored) : null;
 		return Array.isArray(parsed)
 			? parsed.filter((s): s is string => typeof s === "string")
@@ -29,11 +30,7 @@ export const useOperationSectionsStore = create<OperationSectionsState>(
 			const open = current.includes(section)
 				? current.filter((s) => s !== section)
 				: [...current, section];
-			try {
-				globalThis.localStorage?.setItem(STORAGE_KEY, JSON.stringify(open));
-			} catch {
-				// localStorage may not be available
-			}
+			writeStorage(STORAGE_KEY, JSON.stringify(open));
 			set({ open });
 		},
 	}),

@@ -205,6 +205,7 @@ function AdminPage() {
 																<ActionIcon
 																	color={copied ? "forest" : "gray"}
 																	variant="subtle"
+																	size={44}
 																	onClick={copy}
 																	aria-label={t("admin.copyLink")}
 																>
@@ -290,6 +291,7 @@ function AdminPage() {
 														<ActionIcon
 															color={copied ? "forest" : "gray"}
 															variant="subtle"
+															size={44}
 															onClick={copy}
 															aria-label={t("admin.copyLink")}
 														>
@@ -358,7 +360,7 @@ function AdminPage() {
 								type="submit"
 								loading={deleteUser.isPending}
 								size="md"
-								color="red"
+								color="tangerine"
 							>
 								{t("admin.deleteSubmit")}
 							</Button>

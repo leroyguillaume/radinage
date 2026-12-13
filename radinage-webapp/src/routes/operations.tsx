@@ -924,7 +924,6 @@ function SectionCard({
 								{onSelect && (
 									<Button
 										variant="default"
-										h={44}
 										leftSection={<IconListCheck size={18} />}
 										onClick={onSelect}
 									>

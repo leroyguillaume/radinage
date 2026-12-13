@@ -11,6 +11,7 @@ import {
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { PHONE_WIDTH, setViewportWidth } from "@/__tests__/viewport";
 import { i18n } from "@/i18n";
 import type {
 	ForecastMonthBreakdown,
@@ -19,7 +20,6 @@ import type {
 	YearMonth,
 } from "@/lib/types";
 import { theme } from "@/theme";
-import { PHONE_WIDTH, setViewportWidth } from "./viewport";
 
 vi.mock("@/lib/api", () => ({
 	ApiError: class ApiError extends Error {
