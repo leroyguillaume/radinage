@@ -36,7 +36,7 @@ pub struct Config {
     #[arg(long, env = "ADMIN_PASSWORD")]
     pub admin_password: String,
 
-    /// Allowed CORS origins (comma-separated). If empty, all origins are allowed.
+    /// Allowed CORS origins (comma-separated). If empty, no cross-origin request is allowed.
     #[arg(long, env = "CORS_ORIGINS", value_delimiter = ',')]
     pub cors_origins: Vec<String>,
 
