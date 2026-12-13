@@ -5,12 +5,7 @@ import type {
 } from "@/lib/types";
 
 export type BudgetMonthState =
-	| "within"
-	| "over"
-	| "short"
-	| "current"
-	| "future"
-	| "none";
+	"within" | "over" | "short" | "current" | "future" | "none";
 
 /** Amounts are magnitudes: expense budgets and their operations are both negative. */
 export interface BudgetYearMonth {

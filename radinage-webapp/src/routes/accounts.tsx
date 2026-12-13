@@ -42,9 +42,7 @@ function sumBalances(accounts: AccountResponse[]): number {
 
 /** The account being edited, a new one, or none. */
 type Editing =
-	| { kind: "none" }
-	| { kind: "new" }
-	| { kind: "edit"; id: string };
+	{ kind: "none" } | { kind: "new" } | { kind: "edit"; id: string };
 
 export function AccountsPage() {
 	const { t } = useTranslation();
