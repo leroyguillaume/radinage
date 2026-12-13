@@ -7,6 +7,7 @@ mod handlers;
 mod repositories;
 mod schema;
 mod services;
+mod shutdown;
 
 use aide::{
     axum::{
@@ -15,6 +16,7 @@ use aide::{
     },
     openapi::{Info, OpenApi, ReferenceOr, SecurityScheme, Server, Tag},
 };
+use anyhow::Context;
 use axum::{Extension, Json, Router, middleware::from_fn_with_state, response::Html, routing::get};
 use clap::Parser;
 use config::Config;
@@ -112,12 +114,17 @@ async fn main() -> anyhow::Result<()> {
     let config = Config::parse();
     config.validate().map_err(anyhow::Error::msg)?;
 
-    let filter = EnvFilter::try_new(&config.log_filter).unwrap_or_default();
+    let filter = EnvFilter::try_new(&config.log_filter)
+        .with_context(|| format!("invalid log filter {:?}", config.log_filter))?;
     let registry = tracing_subscriber::registry().with(filter);
     if config.log_json {
-        registry.with(fmt::layer().json()).init();
+        registry
+            .with(fmt::layer().json().with_writer(std::io::stderr))
+            .init();
     } else {
-        registry.with(fmt::layer()).init();
+        registry
+            .with(fmt::layer().with_writer(std::io::stderr))
+            .init();
     }
 
     let pool = db::create_pool(&config.database_url).await?;
@@ -133,7 +140,7 @@ async fn main() -> anyhow::Result<()> {
         .seed_admin(&config.admin_username, &password_hash)
         .await?
     {
-        tracing::info!("Admin account '{}' created", config.admin_username);
+        tracing::info!(username = %config.admin_username, "admin account created");
     }
 
     let state = AppState::new(
@@ -143,7 +150,7 @@ async fn main() -> anyhow::Result<()> {
         PgImportProfileRepository::new(pool.clone()),
         PgCategoryRepository::new(pool.clone()),
         PgIgnoreRuleRepository::new(pool.clone()),
-        PgAccountRepository::new(pool),
+        PgAccountRepository::new(pool.clone()),
         config.clone(),
     );
 
@@ -166,9 +173,14 @@ async fn main() -> anyhow::Result<()> {
     .layer(TraceLayer::new_for_http())
     .layer(cors);
 
+    let shutdown = shutdown::shutdown_signal()?;
     let listener = tokio::net::TcpListener::bind(&config.listen_addr).await?;
-    tracing::info!("Listening on {}", config.listen_addr);
-    axum::serve(listener, app).await?;
+    tracing::info!(addr = %config.listen_addr, "listening");
+    axum::serve(listener, app)
+        .with_graceful_shutdown(shutdown)
+        .await?;
+    pool.close().await;
+    tracing::info!("server stopped");
     Ok(())
 }
 
@@ -183,7 +195,7 @@ where
     A: repositories::AccountRepository + 'static,
 {
     aide::generate::on_error(|error| {
-        tracing::warn!("aide schema generation error: {error}");
+        tracing::warn!(%error, "aide schema generation error");
     });
     aide::generate::extract_schemas(true);
 

@@ -61,47 +61,43 @@ impl<T: JsonSchema> OperationInput for MultipartBody<T> {
 
 #[derive(Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
+#[expect(
+    dead_code,
+    reason = "never built: only describes the multipart form in the OpenAPI schema"
+)]
 pub struct ImportMultipartSchema {
     /// The file to import (CSV or XLSX)
-    #[allow(dead_code)]
     file: String,
     /// Column index for the label (0-based)
-    #[allow(dead_code)]
     label_col: usize,
     /// Column index the label is read from when the label column is blank (0-based, optional)
-    #[allow(dead_code)]
     label_fallback_col: Option<usize>,
     /// Column index for the amount (0-based)
-    #[allow(dead_code)]
     amount_col: usize,
     /// Column index for the date (0-based)
-    #[allow(dead_code)]
     date_col: usize,
     /// Date format string (e.g. "%d/%m/%Y")
-    #[allow(dead_code)]
     date_format: String,
     /// Number of leading rows to skip before the first data row, including the header (default 0)
-    #[allow(dead_code)]
     skip_lines: Option<usize>,
     /// Field separator of a CSV file (default `comma`); spreadsheets ignore it
-    #[allow(dead_code)]
     csv_delimiter: Option<CsvDelimiter>,
     /// Import profile the parameters come from, recorded as its last use (optional)
-    #[allow(dead_code)]
     profile_id: Option<Uuid>,
     /// Account the operations are imported on: one of the user's imported checking accounts
-    #[allow(dead_code)]
     account_id: Uuid,
 }
 
 #[derive(Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
+#[expect(
+    dead_code,
+    reason = "never built: only describes the multipart form in the OpenAPI schema"
+)]
 pub struct PreviewMultipartSchema {
     /// The file to preview (CSV or XLSX)
-    #[allow(dead_code)]
     file: String,
     /// Field separator of a CSV file (default `comma`); spreadsheets ignore it
-    #[allow(dead_code)]
     csv_delimiter: Option<CsvDelimiter>,
 }
 
@@ -404,14 +400,16 @@ pub async fn import_operations<
                         op
                     }
                 };
-                // Best-effort auto-match; don't fail the import on match errors.
-                let _ = auto_match_operation(
+                if let Err(e) = auto_match_operation(
                     &state.operation_repo,
                     &state.budget_repo,
                     &state.category_repo,
                     &op,
                 )
-                .await;
+                .await
+                {
+                    tracing::warn!(error = %e, operation_id = %op.id, "could not match operation");
+                }
                 if let Err(e) =
                     auto_ignore_operation(&state.operation_repo, &ignore_rules, &op).await
                 {

@@ -61,7 +61,7 @@ The API (`radinage-api`) reads its configuration from environment variables, or 
 | `WEBAPP_URL` | yes | — | Public URL of the webapp, used to build invitation and reset links |
 | `ADMIN_USERNAME` | no | `admin` | Username of the admin account |
 | `LISTEN_ADDR` | no | `0.0.0.0:3000` | Address the HTTP server listens on |
-| `CORS_ORIGINS` | no | — | Comma-separated allowed CORS origins |
+| `CORS_ORIGINS` | no | — | Comma-separated allowed CORS origins; empty allows no cross-origin request |
 | `ROOT_PATH` | no | — | Path prefix the API is served under |
 | `SESSION_LIFETIME_SECS` | no | `86400` | Session lifetime in seconds, from login to the token's expiry |
 | `INVITATION_EXPIRATION_SECS` | no | `259200` | Lifetime of invitation and reset links in seconds |
@@ -74,7 +74,7 @@ The API (`radinage-api`) reads its configuration from environment variables, or 
 | `MAX_ACCESS_TOKENS_PER_USER` | no | `20` | Maximum number of access tokens per user, expired ones included |
 | `MCP_ENABLED` | no | `false` | Show the webapp's MCP page; requires `MCP_URL` |
 | `MCP_URL` | with `MCP_ENABLED` | — | Public URL of the MCP server clients connect to |
-| `LOG_FILTER` | no | `info` | `tracing` filter directive |
+| `LOG_FILTER` | no | `info` | `tracing` filter directive; an invalid one stops the startup |
 | `LOG_JSON` | no | `false` | Emit logs as JSON |
 
 The webapp image (nginx):
