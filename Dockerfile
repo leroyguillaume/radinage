@@ -2,11 +2,19 @@
 # that stage's Alpine release: scripts/alpine-pins.sh moves both when a base
 # image changes release.
 
+# renovate: datasource=crate depName=cargo-chef
+ARG CARGO_CHEF_VERSION=0.1.77
+# renovate: datasource=crate depName=cargo-auditable
+ARG CARGO_AUDITABLE_VERSION=0.7.7
+
 # =============================================================================
 # Stage 1: Rust builder — uses cargo-chef to cache dependency compilation
 # independently from package version bumps.
 # =============================================================================
-FROM rust:1.100.1-alpine3.23 AS chef
+FROM rust:1.100.1-alpine3.23@sha256:b9b9d6f45c5f82e9e4fa064028381e9fda9092f38dd880f90d5471355b4711ee AS chef
+
+ARG CARGO_CHEF_VERSION
+ARG CARGO_AUDITABLE_VERSION
 
 # renovate: datasource=repology depName=alpine_3_23/musl-dev versioning=loose
 ARG MUSL_DEV_VERSION=1.2.5-r24
@@ -17,9 +25,9 @@ ARG OPENSSL_LIBS_STATIC_VERSION=3.5.10-r0
 
 RUN apk add --no-cache musl-dev="${MUSL_DEV_VERSION}" openssl-dev="${OPENSSL_DEV_VERSION}" \
         openssl-libs-static="${OPENSSL_LIBS_STATIC_VERSION}" \
-    && cargo install cargo-chef@0.1.77 cargo-auditable@0.7.7 --locked
+    && cargo install --locked "cargo-chef@${CARGO_CHEF_VERSION}" "cargo-auditable@${CARGO_AUDITABLE_VERSION}"
 
-WORKDIR /usr/src/local/radinage
+WORKDIR /usr/local/src/radinage
 
 # Planner: produces a recipe.json describing only the dependency graph. It
 # ignores workspace package versions, so bumping the release version does not
@@ -37,20 +45,20 @@ RUN mkdir -p radinage-api/src \
 # then compile the real workspace sources.
 FROM chef AS rust-builder
 
-COPY --from=planner /usr/src/local/radinage/recipe.json recipe.json
-RUN cargo chef cook --release --recipe-path recipe.json
+COPY --from=planner /usr/local/src/radinage/recipe.json recipe.json
+RUN cargo chef cook --release --locked --recipe-path recipe.json
 
 COPY Cargo.toml Cargo.lock ./
 COPY radinage-api/ radinage-api/
 
-RUN cargo auditable build --release
+RUN cargo auditable build --release --locked
 
 # =============================================================================
 # Stage 2: Node builder (webapp)
 # =============================================================================
-FROM node:26.15.0-alpine3.25 AS webapp-builder
+FROM node:26.15.0-alpine3.25@sha256:86e5f875d14818ce8131f24a3e8936c20694140045b8f03b645e60534852424e AS webapp-builder
 
-WORKDIR /usr/src/local/radinage
+WORKDIR /usr/local/src/radinage
 
 COPY radinage-webapp/package.json radinage-webapp/package-lock.json ./
 RUN npm ci
@@ -61,7 +69,7 @@ RUN npm run build
 # =============================================================================
 # Target: radinage-api
 # =============================================================================
-FROM alpine:3.25 AS api
+FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS api
 
 # The base image lags behind Alpine security fixes: these upgrade the packages
 # Trivy flags, until a newer image ships them.
@@ -78,10 +86,10 @@ ARG LIBSSL3_VERSION=3.5.10-r0
 
 RUN apk add --no-cache busybox="${BUSYBOX_VERSION}" busybox-binsh="${BUSYBOX_BINSH_VERSION}" ssl_client="${SSL_CLIENT_VERSION}" \
         libcrypto3="${LIBCRYPTO3_VERSION}" libssl3="${LIBSSL3_VERSION}" \
-    && addgroup -g 65532 -S radinage && adduser -u 65532 -S radinage -G radinage
+    && addgroup -g 65532 -S radinage \
+    && adduser -u 65532 -S -D -H -h /nonexistent -s /sbin/nologin -G radinage radinage
 
-COPY --from=rust-builder /usr/src/local/radinage/target/release/radinage-api /usr/local/bin/radinage-api
-COPY radinage-api/migrations /opt/radinage/migrations
+COPY --from=rust-builder /usr/local/src/radinage/target/release/radinage-api /usr/local/bin/radinage-api
 
 USER 65532:65532
 
@@ -95,7 +103,7 @@ ENTRYPOINT ["radinage-api"]
 # =============================================================================
 # Target: radinage-webapp
 # =============================================================================
-FROM nginx:1.31.11-alpine3.24 AS webapp
+FROM nginx:1.31.11-alpine3.24@sha256:05bbdd396baa23e1a0d84ea5d8794b5fc2ff3f1039570159041fd859d7fec96e AS webapp
 
 # The nginx image lags behind Alpine security fixes: these upgrade the packages
 # Trivy flags, CVE-2026-86144 (libxml2) included, until a newer image ships them.
@@ -114,13 +122,13 @@ ARG LIBSSL3_VERSION=3.5.10-r0
 
 RUN apk add --no-cache libxml2="${LIBXML2_VERSION}" busybox="${BUSYBOX_VERSION}" busybox-binsh="${BUSYBOX_BINSH_VERSION}" ssl_client="${SSL_CLIENT_VERSION}" \
         libcrypto3="${LIBCRYPTO3_VERSION}" libssl3="${LIBSSL3_VERSION}" \
-    && addgroup -g 65532 -S radinage && adduser -u 65532 -S radinage -G radinage \
-    && mkdir -p /var/cache/nginx /var/run /etc/nginx/templates \
-    && chown -R radinage:radinage /var/cache/nginx /var/run /etc/nginx/conf.d /etc/nginx/templates
+    && addgroup -g 65532 -S radinage \
+    && adduser -u 65532 -S -D -H -h /nonexistent -s /sbin/nologin -G radinage radinage \
+    && chown -R radinage:radinage /etc/nginx/conf.d
 
 COPY nginx.conf /etc/nginx/nginx.conf
-COPY --chown=radinage:radinage default.conf.template /etc/nginx/templates/default.conf.template
-COPY --from=webapp-builder /usr/src/local/radinage/dist /usr/share/nginx/html
+COPY default.conf.template /etc/nginx/templates/default.conf.template
+COPY --from=webapp-builder /usr/local/src/radinage/dist /usr/share/nginx/html
 
 ENV API_HOST=api:3000
 
