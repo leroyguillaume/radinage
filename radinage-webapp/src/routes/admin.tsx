@@ -360,7 +360,7 @@ function AdminPage() {
 								type="submit"
 								loading={deleteUser.isPending}
 								size="md"
-								color="red"
+								color="tangerine"
 							>
 								{t("admin.deleteSubmit")}
 							</Button>

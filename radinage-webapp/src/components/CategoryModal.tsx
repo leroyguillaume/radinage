@@ -41,6 +41,7 @@ import {
 	type CategoryResponse,
 	type CategoryRule,
 } from "@/lib/types";
+import { palette } from "@/theme";
 
 const MAX_NAME_LENGTH = 50;
 const MAX_RULE_LENGTH = 100;
@@ -143,7 +144,7 @@ function ColorPicker({
 }
 
 /** Shown in the icon swatches while the colour typed is not one yet. */
-const PLACEHOLDER_COLOR = "#adb5bd";
+const PLACEHOLDER_COLOR = palette.dimmed;
 
 /** Size of the icon swatches: the chosen one previews the category's mark. */
 const ICON_SWATCH_SIZE = 28;
