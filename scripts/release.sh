@@ -123,7 +123,7 @@ fi
 if $chart; then
 	tag="chart-$version"
 	if [ -z "$app_version" ]; then
-		app_version="$(git tag --list 'v*' | sort -V | tail -n 1)"
+		app_version="$(git tag --list 'v*' | grep -v -- - | sort -V | tail -n 1)"
 		app_version="${app_version#v}"
 		[ -n "$app_version" ] || die "no v* tag to pin as appVersion: pass --app-version"
 	fi

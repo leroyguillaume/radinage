@@ -35,6 +35,7 @@ git add .
 git commit --quiet --message init
 git tag v2.4.0
 git tag v2.5.0
+git tag v2.6.0-rc1
 git push --quiet origin main --tags
 git remote set-head origin --auto >/dev/null
 
