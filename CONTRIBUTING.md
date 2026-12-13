@@ -122,7 +122,7 @@ The workflows use the built-in `GITHUB_TOKEN`, except `renovate`. Pushing images
 
 ### Dependency updates
 
-[Renovate](https://docs.renovatebot.com/) runs self-hosted from the `renovate` workflow, configured in [renovate.json](renovate.json). It covers Cargo, npm, the Dockerfile and Compose images, the Alpine packages pinned in the Dockerfile, GitHub Actions and runners (the build matrix's included), pre-commit hooks and mise, and opens:
+[Renovate](https://docs.renovatebot.com/) runs self-hosted from the `renovate` workflow, configured in [renovate.json](renovate.json). It covers Cargo, npm, the Dockerfile and Compose images (the Dockerfile's pinned by digest, which Renovate refreshes when the tag is rebuilt), the Alpine packages and the Cargo build tools (cargo-chef, cargo-auditable) pinned in the Dockerfile, GitHub Actions and runners (the build matrix's included), pre-commit hooks and mise, and opens:
 
 - new versions: one PR per ecosystem for minor and patch bumps, one PR per major, and one per group of packages released in lockstep;
 - a weekly lock file maintenance PR, which moves the transitive dependencies;
