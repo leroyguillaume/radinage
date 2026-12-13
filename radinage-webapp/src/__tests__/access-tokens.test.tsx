@@ -13,11 +13,11 @@ import userEvent from "@testing-library/user-event";
 import dayjs from "dayjs";
 import type { ReactElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { PHONE_WIDTH, setViewportWidth } from "@/__tests__/viewport";
 import { i18n } from "@/i18n";
 import type { AccessTokenResponse, FeaturesResponse } from "@/lib/types";
 import { useAuthStore } from "@/stores/auth";
 import { theme } from "@/theme";
-import { PHONE_WIDTH, setViewportWidth } from "./viewport";
 
 vi.mock("@/lib/api", () => ({
 	ApiError: class ApiError extends Error {

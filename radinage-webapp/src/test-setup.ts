@@ -1,6 +1,6 @@
 import "@testing-library/jest-dom/vitest";
 import { afterEach } from "vitest";
-import { resetViewport } from "./__tests__/viewport";
+import { resetViewport } from "@/__tests__/viewport";
 
 globalThis.ResizeObserver = class ResizeObserver {
 	observe() {}

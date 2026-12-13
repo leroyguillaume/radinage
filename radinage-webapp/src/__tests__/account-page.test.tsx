@@ -13,6 +13,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import dayjs from "dayjs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { selectMantineOption } from "@/__tests__/mantine";
 import { i18n } from "@/i18n";
 import type {
 	AccountResponse,
@@ -23,7 +24,6 @@ import type {
 	TransferRuleResponse,
 } from "@/lib/types";
 import { theme } from "@/theme";
-import { selectMantineOption } from "./mantine";
 
 vi.mock("@/lib/api", () => ({
 	ApiError: class ApiError extends Error {

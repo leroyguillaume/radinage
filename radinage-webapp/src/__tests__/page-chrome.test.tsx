@@ -3,10 +3,10 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { describe, expect, it } from "vitest";
+import { PHONE_WIDTH, setViewportWidth } from "@/__tests__/viewport";
 import { PageHeader } from "@/components/PageHeader";
 import { StatTile } from "@/components/StatTile";
 import { theme } from "@/theme";
-import { PHONE_WIDTH, setViewportWidth } from "./viewport";
 
 // env="test": outside it, Popover hides its dropdown (display: none) once
 // floating-ui reports jsdom's zero-size target as detached, racing the query.

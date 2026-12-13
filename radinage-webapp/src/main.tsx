@@ -5,11 +5,11 @@ import { RouterProvider } from "@tanstack/react-router";
 import "dayjs/locale/fr";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { UpdatePrompt } from "./components/UpdatePrompt";
-import "./i18n";
-import { router } from "./router";
-import "./styles.css";
-import { cssVariablesResolver, theme } from "./theme";
+import { UpdatePrompt } from "@/components/UpdatePrompt";
+import "@/i18n";
+import { router } from "@/router";
+import "@/styles.css";
+import { cssVariablesResolver, theme } from "@/theme";
 
 const queryClient = new QueryClient();
 
