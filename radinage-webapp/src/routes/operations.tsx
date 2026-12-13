@@ -322,9 +322,7 @@ function sortGroups(groups: BudgetGroup[], sort: SortState): BudgetGroup[] {
 
 /** All entries (null), the uncategorized ones, or those of one category. */
 type CategoryFilter =
-	| null
-	| { kind: "none" }
-	| { kind: "category"; id: string };
+	null | { kind: "none" } | { kind: "category"; id: string };
 
 const NO_CATEGORY_OPTION = "__none";
 
