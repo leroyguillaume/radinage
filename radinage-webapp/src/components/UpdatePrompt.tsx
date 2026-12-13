@@ -44,18 +44,10 @@ export function UpdatePrompt() {
 			>
 				<Text size="sm">{t("update.message")}</Text>
 				<Group justify="flex-end" gap="xs" mt="sm">
-					<Button
-						variant="default"
-						h={44}
-						onClick={() => setNeedRefresh(false)}
-					>
+					<Button variant="default" onClick={() => setNeedRefresh(false)}>
 						{t("update.dismiss")}
 					</Button>
-					<Button
-						color="forest"
-						h={44}
-						onClick={() => updateServiceWorker(true)}
-					>
+					<Button color="forest" onClick={() => updateServiceWorker(true)}>
 						{t("update.reload")}
 					</Button>
 				</Group>

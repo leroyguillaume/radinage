@@ -121,7 +121,6 @@ export function EffectiveDatePicker({
 					variant="subtle"
 					color="tangerine"
 					size="xs"
-					h={44}
 					leftSection={<IconX size={14} />}
 					onClick={() => onChange(null)}
 				>
@@ -206,7 +205,7 @@ export function OperationSheet({
 		opened: operation !== null,
 		onClose,
 		title,
-		closeButtonProps: { size: 44, "aria-label": t("common.close") },
+		closeButtonProps: { "aria-label": t("common.close") },
 	};
 
 	return isDesktop ? (
@@ -566,7 +565,6 @@ function BudgetField({
 				onCreate && (
 					<Button
 						variant="default"
-						h={44}
 						leftSection={<IconPlus size={16} />}
 						onClick={onCreate}
 						style={{ borderStyle: "dashed" }}
@@ -578,7 +576,6 @@ function BudgetField({
 				<Button
 					variant="subtle"
 					color="gray"
-					h={44}
 					leftSection={<IconLinkOff size={16} />}
 					onClick={() => handlers.onUnlink(op.id)}
 				>

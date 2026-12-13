@@ -299,9 +299,6 @@ export function CategoryOverview({
 						value: s,
 						label: t(categoryBreakdownKeys[s].label),
 					}))}
-					styles={{
-						label: { minHeight: 36, display: "grid", alignContent: "center" },
-					}}
 				/>
 				{rows.length === 0 ? (
 					<Text size="sm" c="dimmed">

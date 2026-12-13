@@ -276,11 +276,10 @@ function EditModal({
 					</Text>
 				)}
 				<Group justify="flex-end" gap="xs">
-					<Button variant="default" h={44} onClick={onClose}>
+					<Button variant="default" onClick={onClose}>
 						{t("common.cancel")}
 					</Button>
 					<Button
-						h={44}
 						leftSection={<IconCheck size={18} />}
 						disabled={!canApply}
 						loading={pending}

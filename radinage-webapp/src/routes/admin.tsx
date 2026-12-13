@@ -205,6 +205,7 @@ function AdminPage() {
 																<ActionIcon
 																	color={copied ? "forest" : "gray"}
 																	variant="subtle"
+																	size={44}
 																	onClick={copy}
 																	aria-label={t("admin.copyLink")}
 																>
@@ -290,6 +291,7 @@ function AdminPage() {
 														<ActionIcon
 															color={copied ? "forest" : "gray"}
 															variant="subtle"
+															size={44}
 															onClick={copy}
 															aria-label={t("admin.copyLink")}
 														>
