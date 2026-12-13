@@ -57,5 +57,6 @@ tokio = { version = "1.50", features = ["full"] }
 
 [package]
 edition = "2024"
+license.workspace = true
 name = "radinage-api"
 version.workspace = true

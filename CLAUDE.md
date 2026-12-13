@@ -6,10 +6,10 @@ Personal bank account tracking app. Rust API + React SPA.
 
 ```
 radinage-api/          Rust REST API (Axum + SQLx + PostgreSQL)
-  src/main.rs          AppState<U,O,B> generic over repos, route registration
+  src/main.rs          AppState generic over the repositories, route registration
   src/config.rs        clap-based config, all env vars declared here
   src/auth/            session middleware (opaque tokens), password hashing (argon2)
-  src/domain/          Core types: user, operation, budget
+  src/domain/          Core types, one module per entity (see ARCHITECTURE.md)
   src/handlers/        HTTP handlers — each defines its own *Response DTO
   src/repositories/    Trait-based repos (Pg* impls) + MockXxxRepository for tests
   src/services/        matcher (auto-categorize), importer (CSV/Excel)
@@ -55,7 +55,7 @@ docker compose --profile radinage up # full stack (postgres + api + webapp)
 ## Architecture patterns
 
 **API layering:** handler → service → repository → database.
-Repositories are traits (`UserRepository`, `OperationRepository`, `BudgetRepository`) with `Pg*` impls. `AppState<U, O, B>` is generic over the three repo types — handlers take `State<ConcreteAppState>`. Tests use `Mock*Repository` from mockall.
+Repositories are traits (one per domain module, in `src/repositories/`) with `Pg*` impls. `AppState` is generic over every repository type (see `src/main.rs`) — handlers take `State<ConcreteAppState>`. Tests use `Mock*Repository` from mockall.
 
 **Handler response pattern:** Domain structs may contain `user_id`. Handlers must define a `*Response` DTO that omits `user_id` and implement `From<DomainType>` for it. Never return domain structs directly in `Json(...)`.
 

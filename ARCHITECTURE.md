@@ -509,8 +509,9 @@ with `setViewportWidth`
 Styling that only rearranges what is on screen (spacing, columns) stays in
 responsive props and Tailwind breakpoints.
 
-**Configuration through clap.** Every setting of both Rust binaries is a
-`#[arg(long, env = ...)]` field in their `config.rs`, giving one typed place
+**Configuration through clap.** Every setting of the API is a
+`#[arg(long, env = ...)]` field in
+[`radinage-api/src/config.rs`](radinage-api/src/config.rs), giving one typed place
 that defines flags, environment variables and defaults together.
 
 ## Invariants and constraints
