@@ -8,6 +8,8 @@ on:
 permissions:
   contents: read
 
+cache-mode: none
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -21,6 +23,14 @@ jobs:
     steps:
       - name: check out the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: install Rust and jq
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          cache: false
+          install_args: rust jq
 
       - name: derive the version from the tag
         id: version
@@ -49,7 +59,7 @@ jobs:
       id-token: write
       attestations: write
       artifact-metadata: write
-    uses: ./.github/workflows/build.yaml
+    uses: $/.github/workflows/build.yaml
     with:
       push: true
       version: ${{ needs.version.outputs.version }}
@@ -67,6 +77,7 @@ jobs:
       - name: check out the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
 
       - name: download the SBOMs
