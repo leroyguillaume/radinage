@@ -3,4 +3,5 @@ members = ["radinage-api"]
 resolver = "2"
 
 [workspace.package]
+license = "Apache-2.0"
 version = "2.5.0"

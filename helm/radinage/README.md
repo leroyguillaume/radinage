@@ -4,6 +4,8 @@
 
 A personal bank account tracking application
 
+See the [root README](../../README.md) for what radinage is and how to deploy it.
+
 ## Requirements
 
 | Repository | Name | Version |
