@@ -104,12 +104,7 @@ impl TryFrom<ImportProfileRequest> for ImportProfileFields {
     type Error = AppError;
 
     fn try_from(body: ImportProfileRequest) -> AppResult<Self> {
-        let name = body.name.trim().to_string();
-        if name.is_empty() || name.chars().count() > MAX_NAME_LEN {
-            return Err(AppError::BadRequest(format!(
-                "name must be 1 to {MAX_NAME_LEN} characters"
-            )));
-        }
+        let name = super::trimmed_text(&body.name, "name", MAX_NAME_LEN)?;
         let columns: Vec<usize> = [body.label_col, body.amount_col, body.date_col]
             .into_iter()
             .chain(body.label_fallback_col)

@@ -85,12 +85,7 @@ impl TryFrom<CategoryRequest> for CategoryFields {
     type Error = AppError;
 
     fn try_from(body: CategoryRequest) -> AppResult<Self> {
-        let name = body.name.trim().to_string();
-        if name.is_empty() || name.chars().count() > MAX_NAME_LEN {
-            return Err(AppError::BadRequest(format!(
-                "name must be 1 to {MAX_NAME_LEN} characters"
-            )));
-        }
+        let name = super::trimmed_text(&body.name, "name", MAX_NAME_LEN)?;
         if body.rules.len() > MAX_RULES {
             return Err(AppError::BadRequest(format!(
                 "a category has at most {MAX_RULES} rules"

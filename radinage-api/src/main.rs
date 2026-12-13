@@ -969,14 +969,13 @@ pub(crate) mod test_util {
             account::{Account, AccountFields, AccountKind},
             user::UserRole,
         },
-        handlers,
         repositories::{
             MockAccountRepository, MockBudgetRepository, MockCategoryRepository,
             MockIgnoreRuleRepository, MockImportProfileRepository, MockOperationRepository,
             MockUserRepository,
         },
     };
-    use axum::{Router, middleware::from_fn_with_state, routing};
+    use axum::Router;
     use http::Request;
     use serde::de::DeserializeOwned;
     use std::{
@@ -1190,214 +1189,9 @@ pub(crate) mod test_util {
         )
     }
 
-    /// Build an Axum router wired to mock repositories.
-    /// This mirrors `build_router` but avoids `aide` schema generation.
+    /// Build the production router over mock repositories.
     pub fn build_test_router(state: TestState) -> Router {
-        Router::new()
-            // Public
-            .route("/auth/login", routing::post(handlers::auth::login))
-            .route("/auth/activate", routing::post(handlers::auth::activate))
-            .route("/auth/session", routing::delete(handlers::auth::logout))
-            // Admin
-            .route(
-                "/users",
-                routing::post(handlers::users::create_user).get(handlers::users::search_users),
-            )
-            .route(
-                "/users/me/password",
-                routing::put(handlers::users::change_password),
-            )
-            .route("/users/{id}", routing::delete(handlers::users::delete_user))
-            // Access tokens
-            .route(
-                "/access-tokens",
-                routing::get(handlers::access_tokens::list_access_tokens)
-                    .post(handlers::access_tokens::create_access_token),
-            )
-            .route(
-                "/access-tokens/{id}",
-                routing::delete(handlers::access_tokens::delete_access_token),
-            )
-            .route("/features", routing::get(handlers::features::get_features))
-            .route(
-                "/users/reset-password",
-                routing::post(handlers::users::reset_password),
-            )
-            // Accounts
-            .route(
-                "/accounts",
-                routing::get(handlers::accounts::list_accounts)
-                    .post(handlers::accounts::create_account),
-            )
-            .route(
-                "/accounts/{id}",
-                routing::put(handlers::accounts::update_account)
-                    .delete(handlers::accounts::delete_account),
-            )
-            .route(
-                "/accounts/{id}/balances",
-                routing::get(handlers::accounts::list_balances)
-                    .post(handlers::accounts::add_balance),
-            )
-            .route(
-                "/accounts/{id}/balance-history",
-                routing::get(handlers::accounts::balance_history),
-            )
-            .route(
-                "/accounts/{id}/balances/{balanceId}",
-                routing::put(handlers::accounts::update_balance)
-                    .delete(handlers::accounts::delete_balance),
-            )
-            // Operations
-            .route(
-                "/operations",
-                routing::get(handlers::operations::list_operations)
-                    .post(handlers::operations::create_operation),
-            )
-            .route(
-                "/operations/import",
-                routing::post(handlers::import::import_operations),
-            )
-            .route(
-                "/operations/import/preview",
-                routing::post(handlers::import::preview_import),
-            )
-            .route(
-                "/categories",
-                routing::get(handlers::categories::list_categories)
-                    .post(handlers::categories::create_category),
-            )
-            .route(
-                "/categories/{id}",
-                routing::put(handlers::categories::update_category)
-                    .delete(handlers::categories::delete_category),
-            )
-            .route(
-                "/categories/{id}/apply",
-                routing::post(handlers::categories::apply_category),
-            )
-            .route(
-                "/ignore-rules",
-                routing::get(handlers::ignore_rules::list_ignore_rules)
-                    .post(handlers::ignore_rules::create_ignore_rule),
-            )
-            .route(
-                "/ignore-rules/{id}",
-                routing::put(handlers::ignore_rules::update_ignore_rule)
-                    .delete(handlers::ignore_rules::delete_ignore_rule),
-            )
-            .route(
-                "/ignore-rules/{id}/apply",
-                routing::post(handlers::ignore_rules::apply_ignore_rule),
-            )
-            .route(
-                "/transfer-rules",
-                routing::get(handlers::transfer_rules::list_transfer_rules)
-                    .post(handlers::transfer_rules::create_transfer_rule),
-            )
-            .route(
-                "/transfer-rules/{id}",
-                routing::put(handlers::transfer_rules::update_transfer_rule)
-                    .delete(handlers::transfer_rules::delete_transfer_rule),
-            )
-            .route(
-                "/transfer-rules/{id}/apply",
-                routing::post(handlers::transfer_rules::apply_transfer_rule),
-            )
-            .route(
-                "/import-profiles",
-                routing::get(handlers::import_profiles::list_import_profiles)
-                    .post(handlers::import_profiles::create_import_profile),
-            )
-            .route(
-                "/import-profiles/{id}",
-                routing::put(handlers::import_profiles::update_import_profile)
-                    .delete(handlers::import_profiles::delete_import_profile),
-            )
-            .route(
-                "/operations/{id}",
-                routing::get(handlers::operations::get_operation)
-                    .put(handlers::operations::update_operation)
-                    .delete(handlers::operations::delete_operation),
-            )
-            .route(
-                "/operations/{id}/budget",
-                routing::put(handlers::operations::link_budget)
-                    .delete(handlers::operations::unlink_budget),
-            )
-            .route(
-                "/operations/{id}/category",
-                routing::put(handlers::operations::set_category)
-                    .delete(handlers::operations::clear_category),
-            )
-            .route(
-                "/operations/{id}/account",
-                routing::put(handlers::operations::set_account),
-            )
-            .route(
-                "/operations/account",
-                routing::put(handlers::operations::set_operations_account),
-            )
-            .route(
-                "/operations/category",
-                routing::put(handlers::operations::set_operations_category),
-            )
-            .route(
-                "/operations/{id}/splits",
-                routing::put(handlers::operations::replace_splits)
-                    .delete(handlers::operations::clear_splits),
-            )
-            .route(
-                "/operations/{id}/ignore",
-                routing::put(handlers::operations::ignore_operation)
-                    .delete(handlers::operations::unignore_operation),
-            )
-            .route(
-                "/operations/{id}/transfer",
-                routing::put(handlers::operations::set_transfer)
-                    .delete(handlers::operations::clear_transfer),
-            )
-            // Budgets
-            .route(
-                "/budgets",
-                routing::get(handlers::budgets::list_budgets)
-                    .post(handlers::budgets::create_budget),
-            )
-            .route(
-                "/budgets/{id}",
-                routing::get(handlers::budgets::get_budget)
-                    .put(handlers::budgets::update_budget)
-                    .delete(handlers::budgets::delete_budget),
-            )
-            .route(
-                "/budgets/{id}/apply",
-                routing::post(handlers::budgets::apply_budget),
-            )
-            // Monthly operations
-            .route(
-                "/operations/monthly/{year}/{month}",
-                routing::get(handlers::monthly_operations::get_monthly_operations),
-            )
-            // Summary
-            .route("/summary", routing::get(handlers::summary::get_summary))
-            .route(
-                "/summary/categories",
-                routing::get(handlers::summary::get_category_summary),
-            )
-            .route(
-                "/summary/budgets",
-                routing::get(handlers::summary::get_budget_summary),
-            )
-            .route("/forecast", routing::get(handlers::forecast::get_forecast))
-            .route(
-                "/forecast/{year}/{month}",
-                routing::get(handlers::forecast::get_forecast_month),
-            )
-            // Data export / import
-            .route("/data/export", routing::get(handlers::data::export_data))
-            .route("/data/import", routing::post(handlers::data::import_data))
-            .with_state(state.clone())
-            .layer(from_fn_with_state(state, auth::middleware::authenticate))
+        crate::build_router(state)
     }
 
     /// Sessions opened by [`auth_header`], by token hash, which every test state resolves.
