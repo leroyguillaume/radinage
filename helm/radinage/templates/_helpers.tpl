@@ -148,7 +148,7 @@ imagePullSecrets:
   {{- toYaml . | nindent 2 }}
 {{- end }}
 serviceAccountName: {{ include "radinage.serviceAccountName" . }}
-automountServiceAccountToken: {{ default .root.Values.global.serviceAccount.automountServiceAccountToken (dig "serviceAccount" "automountServiceAccountToken" false .appValues) }}
+automountServiceAccountToken: {{ dig "serviceAccount" "automountServiceAccountToken" .root.Values.global.serviceAccount.automountServiceAccountToken .appValues }}
 securityContext:
   {{- $podSC := dig "podSecurityContext" nil .appValues }}
   {{- toYaml (default .root.Values.global.podSecurityContext $podSC) | nindent 2 }}
