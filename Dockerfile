@@ -48,7 +48,7 @@ RUN cargo auditable build --release
 # =============================================================================
 # Stage 2: Node builder (webapp)
 # =============================================================================
-FROM node:26.14.0-alpine3.23 AS webapp-builder
+FROM node:26.15.0-alpine3.25 AS webapp-builder
 
 WORKDIR /usr/src/local/radinage
 

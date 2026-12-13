@@ -142,6 +142,8 @@ Each Alpine pin in the [Dockerfile](Dockerfile) sits in the stage that installs 
 scripts/alpine-pins.sh
 ```
 
+Node.js and Rust are pinned twice, in [mise.toml](mise.toml) and in the Dockerfile's `node` and `rust` images, and each moves in one PR. mise takes only a version the official image ships, and the images follow the newest Alpine release that ships it: Docker Hub publishes a new version for the latest few Alpine releases only, so an image held to its release would miss the update and the PR would move `mise.toml` alone.
+
 A PostgreSQL major PR is also labelled `breaking`: existing Compose volumes need [Upgrading PostgreSQL](README.md#upgrading-postgresql) once it merges.
 
 Renovate regenerates `package-lock.json` with npm 11, the major bundled with the Node.js pinned in [mise.toml](mise.toml), set under `constraints` in [renovate.json](renovate.json). Without it, Renovate takes the latest npm, and npm 12 refuses by default to fetch a tarball the lockfile resolves to a URL (`EALLOWREMOTE`). The constraint is moved by hand, together with Node.js, to the npm major the new Node.js bundles; Renovate leaves it alone.

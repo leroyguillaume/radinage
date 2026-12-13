@@ -226,6 +226,18 @@
       ]
     },
     {
+      "description": "The node and rust images of the Dockerfile follow the newest Alpine release that ships their version: a new version comes out only for the latest few, so held to one release the image would miss it and the group's PR would leave with mise.toml alone. It lifts the suffix lock of the node workaround preset; the Alpine pins rule moves the stage's pins along",
+      "matchDepNames": [
+        "node",
+        "rust"
+      ],
+      "matchManagers": [
+        "dockerfile"
+      ],
+      "versionCompatibility": null,
+      "versioning": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-alpine(?<build>\\d+)\\.(?<revision>\\d+)$"
+    },
+    {
       "description": "mise bumps Rust and Node.js only to a version their official image ships, so the group's PR moves mise.toml and the Dockerfile together; the bare version in mise.toml only matches the image's suffix-less tags",
       "matchDepNames": [
         "rust",
