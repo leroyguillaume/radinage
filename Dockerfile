@@ -69,7 +69,7 @@ RUN npm run build
 # =============================================================================
 # Target: radinage-api
 # =============================================================================
-FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS api
+FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS api
 
 # The base image lags behind Alpine security fixes: these upgrade the packages
 # Trivy flags, until a newer image ships them.
