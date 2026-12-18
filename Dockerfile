@@ -11,16 +11,16 @@ ARG CARGO_AUDITABLE_VERSION=0.7.7
 # Stage 1: Rust builder — uses cargo-chef to cache dependency compilation
 # independently from package version bumps.
 # =============================================================================
-FROM rust:1.100.1-alpine3.23@sha256:b9b9d6f45c5f82e9e4fa064028381e9fda9092f38dd880f90d5471355b4711ee AS chef
+FROM rust:1.100.1-alpine3.25@sha256:68c96a48cf7f805dc474b7f73379b03b79753d9894bf35d2fbdfa5c59b06e8b0 AS chef
 
 ARG CARGO_CHEF_VERSION
 ARG CARGO_AUDITABLE_VERSION
 
-# renovate: datasource=repology depName=alpine_3_23/musl-dev versioning=loose
-ARG MUSL_DEV_VERSION=1.2.5-r24
-# renovate: datasource=repology depName=alpine_3_23/openssl-dev versioning=loose
+# renovate: datasource=repology depName=alpine_3_25/musl-dev versioning=loose
+ARG MUSL_DEV_VERSION=1.2.6-r7
+# renovate: datasource=repology depName=alpine_3_25/openssl-dev versioning=loose
 ARG OPENSSL_DEV_VERSION=3.5.10-r0
-# renovate: datasource=repology depName=alpine_3_23/openssl-libs-static versioning=loose
+# renovate: datasource=repology depName=alpine_3_25/openssl-libs-static versioning=loose
 ARG OPENSSL_LIBS_STATIC_VERSION=3.5.10-r0
 
 RUN apk add --no-cache musl-dev="${MUSL_DEV_VERSION}" openssl-dev="${OPENSSL_DEV_VERSION}" \
