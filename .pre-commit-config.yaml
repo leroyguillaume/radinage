@@ -24,7 +24,7 @@ repos:
         exclude: ^(helm/|radinage-webapp/)
 
   - repo: https://github.com/macisamuele/language-formatters-pre-commit-hooks
-    rev: 4380fbb73a154b5f5624794c1c78d9719ccc860f  # frozen: v2.16.0
+    rev: 1148088ed042353f712bbad97d844d3ccf5b73d9  # frozen: v2.17.0
     hooks:
       - id: pretty-format-toml
         args:
@@ -40,7 +40,7 @@ repos:
         exclude: ^helm/radinage/templates/
 
   - repo: https://github.com/renovatebot/pre-commit-hooks
-    rev: 9bc26f51428fee28477deec8ce11a023621e40bd  # frozen: 45.32.2
+    rev: afaacb4737bf19c3a5d75240437522caf8a0bb15  # frozen: 45.43.4
     hooks:
       - id: renovate-config-validator
         args:
