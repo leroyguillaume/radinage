@@ -53,7 +53,7 @@ export function formatSignedAmount(amount: number): string {
 	return amount > 0 ? `+${currency.format(amount)}` : currency.format(amount);
 }
 
-function getDecimalSeparator(locale: string): string {
+export function getDecimalSeparator(locale: string): string {
 	return locale.startsWith("fr") ? "," : ".";
 }
 

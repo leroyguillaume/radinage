@@ -689,7 +689,8 @@
 		"groups": {
 			"imported": "Imported checking",
 			"savings": "Savings",
-			"other": "Not imported"
+			"other": "Not imported",
+			"loans": "Loans"
 		},
 		"add": "Add an account",
 		"edit": "Edit {{name}}",
@@ -701,7 +702,8 @@
 		"kind": "Type",
 		"kinds": {
 			"checking": "Checking",
-			"savings": "Savings"
+			"savings": "Savings",
+			"loan": "Loan"
 		},
 		"imported": "I import this account's statements",
 		"importedHint": "Its balance follows from the imported operations, and is where the summary starts from.",
@@ -772,7 +774,73 @@
 			"all": "Total wealth",
 			"count_one": "{{count}} account",
 			"count_other": "{{count}} accounts",
-			"importedHint": "Where the summary starts"
+			"importedHint": "Where the summary starts",
+			"excludingLoans": "excluding loans",
+			"owed": "Still owed",
+			"loans_one": "{{count}} loan",
+			"loans_other": "{{count}} loans"
+		},
+		"loanHint": "It is worth the capital still owed by its amortization schedule, corrected by the latest balance you record on it, and stays out of the summary.",
+		"loan": {
+			"repayment": "Repayment",
+			"repayments": {
+				"amortizing": "Amortizing",
+				"inFine": "Bullet"
+			},
+			"repaymentHints": {
+				"amortizing": "Each installment repays part of the capital and the interest.",
+				"inFine": "Installments pay the interest alone; the capital is due with the last one."
+			},
+			"principal": "Amount borrowed",
+			"annualRate": "Annual rate",
+			"durationMonths": "Duration",
+			"months": "months",
+			"firstPaymentDate": "First installment",
+			"monthlyInsurance": "Insurance / month",
+			"errorTerms": "Invalid terms: a positive amount, a rate from 0 to 100 %, 1 to 600 months and a first installment date.",
+			"rowDetail": {
+				"amortizing": "amortizing · ends {{month}}",
+				"inFine": "bullet · capital due {{date}}"
+			},
+			"repaidPercent": "{{percent}} repaid",
+			"paymentsProgress": "{{made}} / {{total}} installments",
+			"capitalOwed": "Capital still owed",
+			"perSchedule": "by the amortization schedule",
+			"repaidOf": "{{repaid}} repaid of {{principal}}",
+			"lastPayment": "Last installment on {{date}}",
+			"finalRepayment": "On {{date}}, {{amount}} to repay",
+			"paymentsLeft_one": "{{count}} installment left",
+			"paymentsLeft_other": "{{count}} installments left",
+			"repaid": "Loan repaid",
+			"monthlyPayment": "Installment",
+			"insurance": "+ {{amount}} insurance",
+			"interestOnly": "interest only",
+			"fixedRate": "Fixed rate",
+			"over": "over {{duration}}",
+			"years_one": "{{count}} year",
+			"years_other": "{{count}} years",
+			"monthCount_one": "{{count}} month",
+			"monthCount_other": "{{count}} months",
+			"interestPaid": "Interest paid",
+			"payments_one": "{{count}} installment",
+			"payments_other": "{{count}} installments",
+			"interestToCome": "Interest to come",
+			"totalCost": "total cost {{amount}}",
+			"today": "today",
+			"nextPayments": "Next installments (€)",
+			"schedule": "Amortization schedule (€)",
+			"columns": {
+				"date": "Date",
+				"principal": "Capital",
+				"interest": "Interest",
+				"remaining": "Still owed"
+			},
+			"showAll": "Whole schedule ({{count}} installments)",
+			"showLess": "Next installments only",
+			"recalibrate": "Match the bank",
+			"recalibrateHint": "After an early repayment, or when your bank shows another capital still owed: record it, it replaces the estimate from that date.",
+			"record": "Record the capital still owed",
+			"scheduleError": "Could not load the amortization schedule"
 		}
 	},
 	"activate": {

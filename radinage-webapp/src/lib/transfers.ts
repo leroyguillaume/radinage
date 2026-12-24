@@ -82,7 +82,7 @@ export function transferFlowOf(
 	kind: AccountKind,
 	amount: number,
 ): TransferFlow {
-	if (kind === "checking") return "internal";
+	if (kind !== "savings") return "internal";
 	return amount < 0 ? "toSavings" : "fromSavings";
 }
 

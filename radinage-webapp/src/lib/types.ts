@@ -348,7 +348,48 @@ export interface ResetPasswordResponse {
 	resetLink: string;
 }
 
-export type AccountKind = "checking" | "savings";
+export type AccountKind = "checking" | "savings" | "loan";
+
+/** How a loan's capital is repaid: a part with each installment, or all of it with the last. */
+export type Repayment = "amortizing" | "inFine";
+
+/** What a loan was signed for: a fixed rate and monthly installments. */
+export interface LoanRequest {
+	principal: string;
+	/** Yearly nominal rate, in percent. */
+	annualRate: string;
+	durationMonths: number;
+	/** YYYY-MM-DD; the next installments fall on the same day of each month. */
+	firstPaymentDate: string;
+	repayment: Repayment;
+	/** Paid with each installment, on top of it. */
+	monthlyInsurance: string | null;
+}
+
+/** A loan's terms and where its schedule stands today. */
+export interface LoanResponse extends LoanRequest {
+	/** First installment, capital and interest, insurance excluded. */
+	monthlyPayment: string;
+	/** YYYY-MM-DD. */
+	lastPaymentDate: string;
+	totalInterest: string;
+	/** Installments dated today or earlier. */
+	paymentsMade: number;
+	interestPaid: string;
+}
+
+/** One monthly installment of a loan. */
+export interface Installment {
+	/** 1 for the first one. */
+	number: number;
+	/** YYYY-MM-DD. */
+	date: string;
+	/** Capital it repays. */
+	principal: string;
+	interest: string;
+	/** Capital still owed once it is paid. */
+	remaining: string;
+}
 
 /** Balance read on `date`; operations accounted that day are included in `amount`. */
 export interface BalanceEntry {
@@ -393,19 +434,25 @@ export interface AccountResponse {
 	balance: BalanceEntry | null;
 	/**
 	 * Balance today: `balance`, plus the operations dated after it on an account receiving
-	 * them, or what landed on it after it otherwise: the transfers with it and what its
+	 * them, the capital repaid after it on a loan (from the capital borrowed without a
+	 * balance), or what landed on it after it otherwise: the transfers with it and what its
 	 * savings budgets saved.
 	 */
 	currentBalance: string | null;
 	/** Whether operations of other accounts are transfers with this one. */
 	transferredInto: boolean;
+	/** A loan's terms and where its schedule stands; null on any other account. */
+	loan: LoanResponse | null;
 	createdAt: string;
 }
 
 export type AccountRequest = Pick<
 	AccountResponse,
 	"name" | "kind" | "imported"
->;
+> & {
+	/** Required on a loan, null on any other account. */
+	loan: LoanRequest | null;
+};
 
 export interface ExportDataResponse {
 	version: number;

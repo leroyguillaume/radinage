@@ -86,7 +86,7 @@ export function TransferField({
 						)}
 						placeholder={t("transfers.accountPlaceholder")}
 						data={accounts
-							.filter((a) => a.id !== op.accountId)
+							.filter((a) => a.id !== op.accountId && a.kind !== "loan")
 							.map((a) => ({ value: a.id, label: a.name }))}
 						value={op.transfer?.accountId ?? null}
 						onChange={(accountId) => {

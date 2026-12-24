@@ -27,12 +27,13 @@ export const Route = createFileRoute("/accounts")({
 	component: AccountsPage,
 });
 
-type AccountGroup = "imported" | "savings" | "other";
+type AccountGroup = "imported" | "savings" | "other" | "loans";
 
-const GROUPS: AccountGroup[] = ["imported", "savings", "other"];
+const GROUPS: AccountGroup[] = ["imported", "savings", "other", "loans"];
 
 function groupOf(account: AccountResponse): AccountGroup {
 	if (account.receivesOperations) return "imported";
+	if (account.kind === "loan") return "loans";
 	return account.kind === "savings" ? "savings" : "other";
 }
 
@@ -69,9 +70,14 @@ export function AccountsPage() {
 		visibleGroups.includes("savings") && visibleGroups.length > 1;
 	const approx = (estimated: boolean) => (estimated ? "≈ " : "");
 
-	const total = sumBalances(accounts);
 	const imported = members("imported");
 	const savings = members("savings");
+	const loans = members("loans");
+	const owned = accounts.filter((a) => a.kind !== "loan");
+	const total = sumBalances(owned);
+	const owed = sumBalances(loans);
+	const fourTiles =
+		imported.length > 0 && savings.length > 0 && loans.length > 0;
 
 	return (
 		<div className="h-full overflow-auto">
@@ -127,13 +133,20 @@ export function AccountsPage() {
 				)}
 
 				{accounts.length > 0 && (
-					<SimpleGrid cols={{ base: 1, sm: 3 }} spacing="md">
+					<SimpleGrid
+						cols={{ base: 1, sm: fourTiles ? 2 : 3, lg: fourTiles ? 4 : 3 }}
+						spacing="md"
+					>
 						<StatTile
 							label={t("accounts.totals.all")}
-							value={`${approx(accounts.some(isEstimated))}${formatAmount(total)}`}
+							value={`${approx(owned.some(isEstimated))}${formatAmount(total)}`}
 							valueColor={balanceTextColor(total)}
 							dotColor={neutralTone.fill}
-							hint={t("accounts.totals.count", { count: accounts.length })}
+							hint={`${t("accounts.totals.count", { count: owned.length })}${
+								loans.length > 0
+									? ` · ${t("accounts.totals.excludingLoans")}`
+									: ""
+							}`}
 						/>
 						{imported.length > 0 && (
 							<StatTile
@@ -151,6 +164,15 @@ export function AccountsPage() {
 								valueColor={balanceTextColor(sumBalances(savings))}
 								dotColor={budgetTypeTones.savings.fill}
 								hint={t("accounts.totals.count", { count: savings.length })}
+							/>
+						)}
+						{loans.length > 0 && (
+							<StatTile
+								label={t("accounts.totals.owed")}
+								value={formatAmount(owed)}
+								valueColor={balanceTextColor(owed)}
+								dotColor={budgetTypeTones.expense.fill}
+								hint={t("accounts.totals.loans", { count: loans.length })}
 							/>
 						)}
 					</SimpleGrid>

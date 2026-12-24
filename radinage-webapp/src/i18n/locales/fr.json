@@ -689,7 +689,8 @@
 		"groups": {
 			"imported": "Courants importés",
 			"savings": "Épargne",
-			"other": "Non importés"
+			"other": "Non importés",
+			"loans": "Crédits"
 		},
 		"add": "Ajouter un compte",
 		"edit": "Modifier {{name}}",
@@ -701,7 +702,8 @@
 		"kind": "Type",
 		"kinds": {
 			"checking": "Courant",
-			"savings": "Épargne"
+			"savings": "Épargne",
+			"loan": "Crédit"
 		},
 		"imported": "J'importe les relevés de ce compte",
 		"importedHint": "Son solde se calcule à partir des opérations importées, et sert de point de départ au résumé.",
@@ -772,7 +774,73 @@
 			"all": "Patrimoine total",
 			"count_one": "{{count}} compte",
 			"count_other": "{{count}} comptes",
-			"importedHint": "Point de départ du résumé"
+			"importedHint": "Point de départ du résumé",
+			"excludingLoans": "hors crédits",
+			"owed": "Restant dû",
+			"loans_one": "{{count}} crédit",
+			"loans_other": "{{count}} crédits"
+		},
+		"loanHint": "Il vaut le capital restant dû selon son tableau d'amortissement, recalé sur le dernier solde que tu y relèves, et n'entre pas dans le résumé.",
+		"loan": {
+			"repayment": "Remboursement",
+			"repayments": {
+				"amortizing": "Amortissable",
+				"inFine": "In fine"
+			},
+			"repaymentHints": {
+				"amortizing": "Chaque échéance rembourse une part du capital et les intérêts.",
+				"inFine": "Les échéances ne paient que les intérêts ; le capital est dû à la dernière."
+			},
+			"principal": "Montant emprunté",
+			"annualRate": "Taux annuel",
+			"durationMonths": "Durée",
+			"months": "mois",
+			"firstPaymentDate": "1re échéance",
+			"monthlyInsurance": "Assurance / mois",
+			"errorTerms": "Conditions invalides : montant positif, taux de 0 à 100 %, durée de 1 à 600 mois et date de 1re échéance.",
+			"rowDetail": {
+				"amortizing": "amortissable · fin en {{month}}",
+				"inFine": "in fine · capital dû le {{date}}"
+			},
+			"repaidPercent": "{{percent}} remboursé",
+			"paymentsProgress": "{{made}} / {{total}} échéances",
+			"capitalOwed": "Capital restant dû",
+			"perSchedule": "selon le tableau d'amortissement",
+			"repaidOf": "{{repaid}} remboursés sur {{principal}}",
+			"lastPayment": "Dernière échéance le {{date}}",
+			"finalRepayment": "Le {{date}}, {{amount}} à rembourser",
+			"paymentsLeft_one": "encore {{count}} échéance",
+			"paymentsLeft_other": "encore {{count}} échéances",
+			"repaid": "Crédit remboursé",
+			"monthlyPayment": "Mensualité",
+			"insurance": "+ {{amount}} d'assurance",
+			"interestOnly": "intérêts seuls",
+			"fixedRate": "Taux fixe",
+			"over": "sur {{duration}}",
+			"years_one": "{{count}} an",
+			"years_other": "{{count}} ans",
+			"monthCount_one": "{{count}} mois",
+			"monthCount_other": "{{count}} mois",
+			"interestPaid": "Intérêts payés",
+			"payments_one": "{{count}} échéance",
+			"payments_other": "{{count}} échéances",
+			"interestToCome": "Intérêts à venir",
+			"totalCost": "coût total {{amount}}",
+			"today": "aujourd'hui",
+			"nextPayments": "Prochaines échéances (€)",
+			"schedule": "Tableau d'amortissement (€)",
+			"columns": {
+				"date": "Date",
+				"principal": "Capital",
+				"interest": "Intérêts",
+				"remaining": "Restant dû"
+			},
+			"showAll": "Tout le tableau ({{count}} échéances)",
+			"showLess": "Prochaines échéances seulement",
+			"recalibrate": "Recaler sur la banque",
+			"recalibrateHint": "Après un remboursement anticipé, ou si ta banque affiche un autre capital restant dû : relève-le, il remplace l'estimation à partir de cette date.",
+			"record": "Relever le capital restant dû",
+			"scheduleError": "Impossible de charger le tableau d'amortissement"
 		}
 	},
 	"activate": {

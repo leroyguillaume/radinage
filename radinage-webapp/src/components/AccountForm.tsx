@@ -13,10 +13,24 @@ import dayjs from "dayjs";
 import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { BalanceFields } from "@/components/BalanceFields";
+import { LoanFields } from "@/components/LoanFields";
 import { ApiError } from "@/lib/api";
 import { readBalanceInput } from "@/lib/balance-history";
 import { useSaveAccount, useSaveAccountBalance } from "@/lib/hooks";
+import { type LoanInput, loanInputOf, readLoanInput } from "@/lib/loans";
 import type { AccountKind, AccountResponse } from "@/lib/types";
+
+const KINDS: AccountKind[] = ["checking", "savings", "loan"];
+
+function isKind(value: string): value is AccountKind {
+	return KINDS.some((k) => k === value);
+}
+
+const HINTS: Record<AccountKind, string> = {
+	checking: "accounts.notImportedHint",
+	savings: "accounts.savingsHint",
+	loan: "accounts.loanHint",
+};
 
 const ISO_DATE = "YYYY-MM-DD";
 
@@ -28,11 +42,11 @@ interface AccountFormProps {
 }
 
 /**
- * Name and kind of an account, plus an optional starting balance when it is created; later
- * balances are recorded in the account's history.
+ * Name and kind of an account, with a loan's terms, plus an optional starting balance when
+ * another account is created; later balances are recorded in the account's history.
  */
 export function AccountForm({ account, onSaved, onCancel }: AccountFormProps) {
-	const { t } = useTranslation();
+	const { t, i18n } = useTranslation();
 	const saveAccount = useSaveAccount();
 	const saveBalance = useSaveAccountBalance();
 	const today = dayjs().format(ISO_DATE);
@@ -40,6 +54,9 @@ export function AccountForm({ account, onSaved, onCancel }: AccountFormProps) {
 	const [name, setName] = useState(account?.name ?? "");
 	const [kind, setKind] = useState<AccountKind>(account?.kind ?? "checking");
 	const [imported, setImported] = useState(account?.imported ?? true);
+	const [loan, setLoan] = useState<LoanInput>(() =>
+		loanInputOf(account?.loan ?? null, i18n.language),
+	);
 	const [amount, setAmount] = useState("");
 	const [date, setDate] = useState<string | null>(today);
 	const [error, setError] = useState<string | null>(null);
@@ -60,7 +77,13 @@ export function AccountForm({ account, onSaved, onCancel }: AccountFormProps) {
 	async function handleSubmit(e: FormEvent) {
 		e.preventDefault();
 		setError(null);
-		const starting = account ? null : readBalanceInput(amount, date, today);
+		const terms = kind === "loan" ? readLoanInput(loan) : null;
+		if (kind === "loan" && terms === null) {
+			setError(t("accounts.loan.errorTerms"));
+			return;
+		}
+		const starting =
+			account || kind === "loan" ? null : readBalanceInput(amount, date, today);
 		if (starting && !starting.ok) {
 			setError(t(starting.error));
 			return;
@@ -69,7 +92,12 @@ export function AccountForm({ account, onSaved, onCancel }: AccountFormProps) {
 		try {
 			saved = await saveAccount.mutateAsync({
 				...(account ? { id: account.id } : {}),
-				body: { name: name.trim(), kind, imported: receivesOperations },
+				body: {
+					name: name.trim(),
+					kind,
+					imported: receivesOperations,
+					loan: terms,
+				},
 			});
 		} catch (err) {
 			setError(
@@ -111,13 +139,13 @@ export function AccountForm({ account, onSaved, onCancel }: AccountFormProps) {
 					<SegmentedControl
 						fullWidth
 						value={kind}
-						onChange={(value) =>
-							setKind(value === "savings" ? value : "checking")
-						}
-						data={[
-							{ value: "checking", label: t("accounts.kinds.checking") },
-							{ value: "savings", label: t("accounts.kinds.savings") },
-						]}
+						onChange={(value) => {
+							if (isKind(value)) setKind(value);
+						}}
+						data={KINDS.map((k) => ({
+							value: k,
+							label: t(`accounts.kinds.${k}`),
+						}))}
 					/>
 				</Stack>
 				{kind === "checking" && (
@@ -129,15 +157,10 @@ export function AccountForm({ account, onSaved, onCancel }: AccountFormProps) {
 					/>
 				)}
 				<Text size="sm" c="dimmed">
-					{t(
-						receivesOperations
-							? "accounts.importedHint"
-							: kind === "savings"
-								? "accounts.savingsHint"
-								: "accounts.notImportedHint",
-					)}
+					{t(receivesOperations ? "accounts.importedHint" : HINTS[kind])}
 				</Text>
-				{account === null && (
+				{kind === "loan" && <LoanFields value={loan} onChange={setLoan} />}
+				{account === null && kind !== "loan" && (
 					<BalanceFields
 						label={t(
 							receivesOperations

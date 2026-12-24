@@ -239,7 +239,8 @@ account, the transfer rule that made it one if any, and, between two accounts
 receiving operations, the operation on the other side, which names it back.
 Transfer rules belong to their two accounts and go with either; deleting one
 undoes the transfers it made in one transaction, and an account that operations
-are transfers with cannot be deleted. The schema is
+are transfers with cannot be deleted. A loan account owns its terms in
+`loans`, one row that goes with it. The schema is
 defined by
 [radinage-api/migrations/](radinage-api/migrations/).
 
@@ -424,6 +425,27 @@ so no amount is counted on two accounts. Correcting an account's
 starting point is recording a newer balance; the older ones stay in its
 history.
 
+**A loan is an account owing its capital.** A loan account is worth minus the
+capital still owed, so that it nets against the other accounts in net worth.
+Its terms (amount, fixed annual rate, duration, first installment, amortizing
+or in fine, optional insurance) give an amortization schedule computed by
+`LoanTerms::installments`, rounded to the cent like a bank's, the last
+installment absorbing what rounding left over. Its balance is not estimated
+from transfers or budgets, which say what was paid rather than what was
+repaid, but from that schedule: a reading of minus the amount on the day the
+loan was paid out, one month before its first installment, then each
+installment's capital on its date. A balance recorded on it replaces that
+estimate from its date, as on any other account, which is how an early
+repayment or a bank's own rounding is caught up; the schedule's reading is
+dropped once a recorded balance sits on or before it. Its schedule, its figures
+(installment, total interest, interest paid) and the progress the web app shows
+all follow from the terms, so the API is the one place that computes them. A
+loan holds no operations and takes part in no transfer: an installment debits
+the checking account as an expense, and a transfer to the loan would count the
+capital repaid twice. The accounts page keeps loans out of the total it shows
+for the other accounts and sums what is owed apart; the net-worth chart leaves
+them out.
+
 **A transfer says where the money went.** A bank statement shows money
 leaving for, or arriving from, another account as one more operation. Counted
 as such, putting 300 on a savings account would be a 300 expense, and moving
@@ -536,6 +558,8 @@ that defines flags, environment variables and defaults together.
   and to a savings budget sending its money there or to no account in particular. An operation is the other side of one transfer at
   most, and moving it to another account ends its transfer on both sides. An
   account that operations are transfers with keeps its kind.
+- **A loan account has terms and any other account has none**, checked when
+  the account is written, and **no transfer or transfer rule involves a loan**.
 - **A split operation's parts sum exactly to its amount**, share its sign and
   number at least two (`validate_splits`). While split, its amount cannot
   change, and neither auto-matching nor a manual link touches it.
@@ -559,5 +583,8 @@ that defines flags, environment variables and defaults together.
   as one.
 - Changing or resetting a password ends no session and revokes no access
   token: they last until they are revoked or expire.
+- A loan's schedule has a fixed rate and constant installments from the
+  first month: variable rates, deferred starts and modulated installments are
+  not modelled, and only a recorded balance brings the loan back in line.
 - The installed app does not work offline: its shell loads, but every page
   needs the API to show data.

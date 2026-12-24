@@ -40,6 +40,7 @@ const perso: AccountResponse = {
 	balance: { id: "b-perso", amount: "1500.00", date: "2025-02-03" },
 	currentBalance: "1655.18",
 	transferredInto: false,
+	loan: null,
 	createdAt: "2026-01-01T10:00:00Z",
 };
 
@@ -52,6 +53,7 @@ const livret: AccountResponse = {
 	balance: { id: "b-livret", amount: "9760.00", date: "2026-10-21" },
 	currentBalance: "9760.00",
 	transferredInto: false,
+	loan: null,
 	createdAt: "2026-01-01T10:00:00Z",
 };
 
@@ -64,7 +66,53 @@ const pro: AccountResponse = {
 	balance: null,
 	currentBalance: null,
 	transferredInto: false,
+	loan: null,
 	createdAt: "2026-01-01T10:00:00Z",
+};
+
+const immo: AccountResponse = {
+	id: "immo",
+	name: "Prêt immo",
+	kind: "loan",
+	imported: false,
+	receivesOperations: false,
+	balance: null,
+	currentBalance: "-231236.76",
+	transferredInto: false,
+	loan: {
+		principal: "250000.00",
+		annualRate: "3.45",
+		durationMonths: 300,
+		firstPaymentDate: "2024-03-05",
+		repayment: "amortizing",
+		monthlyInsurance: "62.50",
+		monthlyPayment: "1244.87",
+		lastPaymentDate: "2049-02-05",
+		totalInterest: "123458.73",
+		paymentsMade: 34,
+		interestPaid: "23562.34",
+	},
+	createdAt: "2026-01-01T10:00:00Z",
+};
+
+const scpi: AccountResponse = {
+	...immo,
+	id: "scpi",
+	name: "Prêt SCPI",
+	currentBalance: "-80000.00",
+	loan: {
+		principal: "80000.00",
+		annualRate: "4.1",
+		durationMonths: 180,
+		firstPaymentDate: "2025-06-10",
+		repayment: "inFine",
+		monthlyInsurance: null,
+		monthlyPayment: "273.33",
+		lastPaymentDate: "2040-05-10",
+		totalInterest: "49199.40",
+		paymentsMade: 19,
+		interestPaid: "5193.27",
+	},
 };
 
 /** The id a write to `path` answers with: the account's or balance's, "new" when created. */
@@ -166,6 +214,85 @@ describe("AccountsPage", () => {
 		).toBeInTheDocument();
 		const other = screen.getByRole("region", { name: "Non importés" });
 		expect(within(other).getByText("sans solde")).toBeInTheDocument();
+	});
+
+	it("lists the loans apart, with how far each has come", async () => {
+		mockApi([perso, immo, scpi]);
+		renderSection();
+
+		const loans = await screen.findByRole("region", { name: "Crédits" });
+
+		expect(
+			within(loans).getByText("amortissable · fin en février 2049"),
+		).toBeInTheDocument();
+		expect(within(loans).getByText(/^7,5\s%\sremboursé$/)).toBeInTheDocument();
+		expect(
+			within(loans).getByText("in fine · capital dû le 10/05/2040"),
+		).toBeInTheDocument();
+		expect(within(loans).getByText("19 / 180 échéances")).toBeInTheDocument();
+	});
+
+	it("keeps what is owed out of the total and sums it on its own", async () => {
+		mockApi([perso, immo, scpi]);
+		renderSection();
+
+		await screen.findByRole("region", { name: "Crédits" });
+
+		const text = document.body.textContent?.replace(/\s/g, " ") ?? "";
+		expect(text).toContain("Patrimoine total1 655,18 €1 compte · hors crédits");
+		expect(text).toContain("Restant dû-311 236,76 €2 crédits");
+	});
+
+	it("edits the terms of a loan", async () => {
+		mockApi([immo]);
+		renderSection();
+		const user = userEvent.setup();
+
+		await user.click(
+			await screen.findByRole("button", { name: "Modifier Prêt immo" }),
+		);
+		const rate = screen.getByLabelText(/Taux annuel/);
+		await user.clear(rate);
+		await user.type(rate, "3,2");
+		await user.click(screen.getByRole("button", { name: "Enregistrer" }));
+
+		await waitFor(() => {
+			expect(writes()).toEqual([
+				{
+					path: "/accounts/immo",
+					method: "PUT",
+					body: {
+						name: "Prêt immo",
+						kind: "loan",
+						imported: false,
+						loan: {
+							principal: "250000.00",
+							annualRate: "3.2",
+							durationMonths: 300,
+							firstPaymentDate: "2024-03-05",
+							repayment: "amortizing",
+							monthlyInsurance: "62.50",
+						},
+					},
+				},
+			]);
+		});
+	});
+
+	it("asks for the terms of a new loan, writing nothing", async () => {
+		mockApi([]);
+		renderSection();
+		const user = userEvent.setup();
+
+		await user.click(
+			await screen.findByRole("button", { name: "Ajouter un compte" }),
+		);
+		await user.type(screen.getByLabelText(/Nom/), "Prêt auto");
+		await user.click(screen.getByText("Crédit"));
+		await user.click(screen.getByRole("button", { name: "Enregistrer" }));
+
+		expect(screen.getByLabelText(/Montant emprunté/)).toBeInvalid();
+		expect(writes()).toEqual([]);
 	});
 
 	it("sums every account, then the imported and savings ones", async () => {
@@ -276,7 +403,12 @@ describe("AccountsPage", () => {
 				{
 					path: "/accounts",
 					method: "POST",
-					body: { name: "Compte joint", kind: "checking", imported: true },
+					body: {
+						name: "Compte joint",
+						kind: "checking",
+						imported: true,
+						loan: null,
+					},
 				},
 				{
 					path: "/accounts/new/balances",
@@ -307,7 +439,12 @@ describe("AccountsPage", () => {
 				{
 					path: "/accounts",
 					method: "POST",
-					body: { name: "Livret A", kind: "savings", imported: false },
+					body: {
+						name: "Livret A",
+						kind: "savings",
+						imported: false,
+						loan: null,
+					},
 				},
 			]);
 		});
@@ -329,7 +466,12 @@ describe("AccountsPage", () => {
 				{
 					path: "/accounts/perso",
 					method: "PUT",
-					body: { name: "Compte perso", kind: "checking", imported: true },
+					body: {
+						name: "Compte perso",
+						kind: "checking",
+						imported: true,
+						loan: null,
+					},
 				},
 			]);
 		});

@@ -46,6 +46,7 @@ import type {
 	ImportProfileRequest,
 	ImportProfileResponse,
 	ImportResult,
+	Installment,
 	MonthlyOperationsResponse,
 	OperationResponse,
 	OperationSearchResponse,
@@ -469,6 +470,15 @@ export function useAccountBalances(accountId: string) {
 		queryKey: [...accountsKey, accountId, "balances"],
 		queryFn: () =>
 			apiFetch<BalanceReading[]>(`/accounts/${accountId}/balances`),
+	});
+}
+
+/** The installments of a loan account, first one first. */
+export function useLoanInstallments(accountId: string) {
+	return useQuery({
+		queryKey: [...accountsKey, accountId, "installments"],
+		queryFn: () =>
+			apiFetch<Installment[]>(`/accounts/${accountId}/installments`),
 	});
 }
 
