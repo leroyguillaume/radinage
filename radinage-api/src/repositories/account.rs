@@ -3,11 +3,12 @@ mod transfer_rule;
 use crate::{
     domain::{
         account::{Account, AccountBalance, AccountFields, BalanceEntry, DailyMovement},
+        loan::LoanTerms,
         transfer::{TransferRule, TransferRuleFields},
     },
     error::{AppError, AppResult},
 };
-use sqlx::{AssertSqlSafe, PgPool, Row, postgres::PgRow};
+use sqlx::{AssertSqlSafe, PgPool, Postgres, Row, Transaction, postgres::PgRow};
 use uuid::Uuid;
 
 /// The amounts that left the account they are on to land on account `a`, by bank date, so
@@ -32,11 +33,14 @@ macro_rules! saved_amounts {
     };
 }
 
-/// An account `a` with its latest balance `b` and its current balance, filtered by the
-/// `WHERE` clause appended to it.
+/// An account `a` with its latest balance `b`, its loan terms `l` and its current balance,
+/// filtered by the `WHERE` clause appended to it. A loan's current balance follows from its
+/// schedule, so it is computed from the terms rather than here.
 const ACCOUNT_SELECT: &str = concat!(
     "SELECT a.id, a.user_id, a.name, a.kind, a.imported, a.created_at,
             b.id AS balance_id, b.amount AS balance_amount, b.date AS balance_date,
+            l.principal, l.annual_rate, l.duration_months, l.first_payment_date, l.repayment,
+            l.monthly_insurance,
             b.amount + CASE WHEN a.kind = 'checking' AND a.imported
                 THEN COALESCE((SELECT SUM(o.amount) FROM operations o
                                WHERE o.account_id = a.id AND o.date > b.date), 0)
@@ -46,6 +50,7 @@ const ACCOUNT_SELECT: &str = concat!(
             EXISTS (SELECT 1 FROM operations t WHERE t.transfer_account_id = a.id)
                 AS transferred_into
      FROM accounts a
+     LEFT JOIN loans l ON l.account_id = a.id
      LEFT JOIN LATERAL (SELECT id, amount, date FROM account_balances
                         WHERE account_id = a.id ORDER BY date DESC LIMIT 1) b ON TRUE"
 );
@@ -87,15 +92,16 @@ pub trait AccountRepository: Send + Sync + 'static {
     /// Number of accounts a user has.
     fn count(&self, user_id: Uuid) -> impl std::future::Future<Output = AppResult<i64>> + Send;
 
-    /// Create an account. Returns `AppError::Conflict` if the user already has one by that name.
+    /// Create an account, with its loan terms when it has any. Returns `AppError::Conflict` if
+    /// the user already has one by that name.
     fn create(
         &self,
         user_id: Uuid,
         fields: &AccountFields,
     ) -> impl std::future::Future<Output = AppResult<Account>> + Send;
 
-    /// Replace an account's fields. Returns `None` if it does not exist or belongs to another
-    /// user, `AppError::Conflict` if the new name is taken.
+    /// Replace an account's fields, loan terms included. Returns `None` if it does not exist or
+    /// belongs to another user, `AppError::Conflict` if the new name is taken.
     fn update(
         &self,
         id: Uuid,
@@ -225,10 +231,46 @@ impl PgAccountRepository {
     }
 }
 
+fn row_to_loan(row: &PgRow) -> AppResult<Option<LoanTerms>> {
+    let Some(principal) = row.try_get("principal")? else {
+        return Ok(None);
+    };
+    let duration_months: i32 = row.try_get("duration_months")?;
+    Ok(Some(LoanTerms {
+        principal,
+        annual_rate: row
+            .try_get::<rust_decimal::Decimal, _>("annual_rate")?
+            .normalize(),
+        duration_months: u32::try_from(duration_months)
+            .map_err(|e| AppError::Internal(e.to_string()))?,
+        first_payment_date: row.try_get("first_payment_date")?,
+        repayment: row
+            .try_get::<&str, _>("repayment")?
+            .parse()
+            .map_err(AppError::Internal)?,
+        monthly_insurance: row.try_get("monthly_insurance")?,
+    }))
+}
+
 fn row_to_account(row: &PgRow) -> AppResult<Account> {
     let balance_id: Option<Uuid> = row.try_get("balance_id")?;
     let balance_date: Option<chrono::NaiveDate> = row.try_get("balance_date")?;
     let balance_amount: Option<rust_decimal::Decimal> = row.try_get("balance_amount")?;
+    let balance = balance_id
+        .zip(balance_date)
+        .zip(balance_amount)
+        .map(|((id, date), amount)| BalanceEntry {
+            id,
+            balance: AccountBalance { amount, date },
+        });
+    let loan = row_to_loan(row)?;
+    let current_balance = match &loan {
+        Some(terms) => Some(terms.balance_on(
+            balance.map(|b| b.balance),
+            chrono::Local::now().date_naive(),
+        )),
+        None => row.try_get("current_balance")?,
+    };
     Ok(Account {
         id: row.try_get("id")?,
         user_id: row.try_get("user_id")?,
@@ -239,18 +281,52 @@ fn row_to_account(row: &PgRow) -> AppResult<Account> {
                 .parse()
                 .map_err(AppError::Internal)?,
             imported: row.try_get("imported")?,
+            loan,
         },
-        balance: balance_id
-            .zip(balance_date)
-            .zip(balance_amount)
-            .map(|((id, date), amount)| BalanceEntry {
-                id,
-                balance: AccountBalance { amount, date },
-            }),
-        current_balance: row.try_get("current_balance")?,
+        balance,
+        current_balance,
         transferred_into: row.try_get("transferred_into")?,
         created_at: row.try_get("created_at")?,
     })
+}
+
+/// Make the loan terms of account `id` be `loan`: written when given, removed otherwise.
+async fn write_loan(
+    tx: &mut Transaction<'_, Postgres>,
+    id: Uuid,
+    user_id: Uuid,
+    loan: Option<&LoanTerms>,
+) -> AppResult<()> {
+    let Some(terms) = loan else {
+        sqlx::query("DELETE FROM loans WHERE account_id = $1")
+            .bind(id)
+            .execute(&mut **tx)
+            .await?;
+        return Ok(());
+    };
+    sqlx::query(
+        "INSERT INTO loans (account_id, user_id, principal, annual_rate, duration_months,
+                            first_payment_date, repayment, monthly_insurance)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+         ON CONFLICT (account_id) DO UPDATE SET
+             principal = EXCLUDED.principal,
+             annual_rate = EXCLUDED.annual_rate,
+             duration_months = EXCLUDED.duration_months,
+             first_payment_date = EXCLUDED.first_payment_date,
+             repayment = EXCLUDED.repayment,
+             monthly_insurance = EXCLUDED.monthly_insurance",
+    )
+    .bind(id)
+    .bind(user_id)
+    .bind(terms.principal)
+    .bind(terms.annual_rate)
+    .bind(i32::try_from(terms.duration_months).map_err(|e| AppError::Internal(e.to_string()))?)
+    .bind(terms.first_payment_date)
+    .bind(terms.repayment.as_str())
+    .bind(terms.monthly_insurance)
+    .execute(&mut **tx)
+    .await?;
+    Ok(())
 }
 
 fn row_to_entry(row: &PgRow) -> AppResult<BalanceEntry> {
@@ -317,6 +393,7 @@ impl AccountRepository for PgAccountRepository {
     }
 
     async fn create(&self, user_id: Uuid, fields: &AccountFields) -> AppResult<Account> {
+        let mut tx = self.pool.begin().await?;
         let row = sqlx::query(
             "INSERT INTO accounts (user_id, name, kind, imported) VALUES ($1, $2, $3, $4) \
              RETURNING id",
@@ -325,10 +402,15 @@ impl AccountRepository for PgAccountRepository {
         .bind(&fields.name)
         .bind(fields.kind.as_str())
         .bind(fields.imported)
-        .fetch_one(&self.pool)
+        .fetch_one(&mut *tx)
         .await
         .map_err(|e| map_name_conflict(e, &fields.name))?;
-        self.find(row.try_get("id")?, user_id)
+        let id = row.try_get("id")?;
+        if fields.loan.is_some() {
+            write_loan(&mut tx, id, user_id, fields.loan.as_ref()).await?;
+        }
+        tx.commit().await?;
+        self.find(id, user_id)
             .await?
             .ok_or_else(|| AppError::Internal("created account vanished".to_string()))
     }
@@ -339,6 +421,7 @@ impl AccountRepository for PgAccountRepository {
         user_id: Uuid,
         fields: &AccountFields,
     ) -> AppResult<Option<Account>> {
+        let mut tx = self.pool.begin().await?;
         let updated = sqlx::query(
             "UPDATE accounts SET name = $3, kind = $4, imported = $5 \
              WHERE id = $1 AND user_id = $2",
@@ -348,13 +431,15 @@ impl AccountRepository for PgAccountRepository {
         .bind(&fields.name)
         .bind(fields.kind.as_str())
         .bind(fields.imported)
-        .execute(&self.pool)
+        .execute(&mut *tx)
         .await
         .map_err(|e| map_name_conflict(e, &fields.name))?
         .rows_affected();
         if updated == 0 {
             return Ok(None);
         }
+        write_loan(&mut tx, id, user_id, fields.loan.as_ref()).await?;
+        tx.commit().await?;
         self.find(id, user_id).await
     }
 
@@ -551,6 +636,7 @@ mod tests {
             name: name.to_string(),
             kind: AccountKind::Checking,
             imported: true,
+            loan: None,
         }
     }
 
@@ -559,11 +645,29 @@ mod tests {
             name: name.to_string(),
             kind: AccountKind::Savings,
             imported: false,
+            loan: None,
         }
     }
 
     fn date(y: i32, m: u32, d: u32) -> NaiveDate {
         NaiveDate::from_ymd_opt(y, m, d).unwrap()
+    }
+
+    /// A loan fully repaid long ago, so that its balance does not depend on today.
+    fn repaid_loan(name: &str) -> AccountFields {
+        AccountFields {
+            name: name.to_string(),
+            kind: AccountKind::Loan,
+            imported: false,
+            loan: Some(LoanTerms {
+                principal: dec!(12000),
+                annual_rate: dec!(2.5),
+                duration_months: 48,
+                first_payment_date: date(2015, 1, 10),
+                repayment: crate::domain::loan::Repayment::Amortizing,
+                monthly_insurance: Some(dec!(8.40)),
+            }),
+        }
     }
 
     fn balance(amount: rust_decimal::Decimal, on: NaiveDate) -> AccountBalance {
@@ -708,6 +812,93 @@ mod tests {
         );
         assert_eq!(perso.current_balance, Some(dec!(460)));
         assert_eq!(joint.current_balance, None);
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn a_loan_keeps_its_terms_and_is_worth_what_its_schedule_still_owes(pool: PgPool) {
+        let user_id = make_user(&pool, "alice").await;
+        let repo = PgAccountRepository::new(pool);
+        let fields = repaid_loan("Auto");
+
+        let created = repo.create(user_id, &fields).await.unwrap();
+
+        let found = repo.find(created.id, user_id).await.unwrap().unwrap();
+        assert_eq!(found.fields, fields);
+        assert_eq!(found.current_balance, Some(dec!(0)));
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn a_loan_rate_reads_back_without_the_column_trailing_zeros(pool: PgPool) {
+        let user_id = make_user(&pool, "alice").await;
+        let repo = PgAccountRepository::new(pool);
+        let created = repo.create(user_id, &repaid_loan("Auto")).await.unwrap();
+
+        let found = repo.find(created.id, user_id).await.unwrap().unwrap();
+
+        let rate = found.fields.loan.map(|terms| terms.annual_rate.to_string());
+        assert_eq!(rate.as_deref(), Some("2.5"));
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn a_loan_balance_read_is_the_starting_point_of_its_current_balance(pool: PgPool) {
+        let user_id = make_user(&pool, "alice").await;
+        let repo = PgAccountRepository::new(pool);
+        let auto = repo.create(user_id, &repaid_loan("Auto")).await.unwrap();
+        repo.add_balance(auto.id, user_id, balance(dec!(-150), date(2019, 6, 1)))
+            .await
+            .unwrap();
+
+        let auto = repo.find(auto.id, user_id).await.unwrap().unwrap();
+
+        let terms = auto.fields.loan.unwrap();
+        let repaid_after: rust_decimal::Decimal = terms
+            .installments()
+            .iter()
+            .filter(|i| i.date > date(2019, 6, 1))
+            .map(|i| i.principal)
+            .sum();
+        assert_eq!(auto.current_balance, Some(dec!(-150) + repaid_after));
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn an_account_no_longer_a_loan_loses_its_terms(pool: PgPool) {
+        let user_id = make_user(&pool, "alice").await;
+        let repo = PgAccountRepository::new(pool.clone());
+        let auto = repo.create(user_id, &repaid_loan("Auto")).await.unwrap();
+
+        let updated = repo
+            .update(auto.id, user_id, &savings("Auto"))
+            .await
+            .unwrap()
+            .unwrap();
+
+        assert_eq!(updated.fields.loan, None);
+        let left: i64 = sqlx::query("SELECT COUNT(*) AS n FROM loans")
+            .fetch_one(&pool)
+            .await
+            .unwrap()
+            .get("n");
+        assert_eq!(left, 0);
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn updated_loan_terms_replace_the_previous_ones(pool: PgPool) {
+        let user_id = make_user(&pool, "alice").await;
+        let repo = PgAccountRepository::new(pool);
+        let auto = repo.create(user_id, &repaid_loan("Auto")).await.unwrap();
+        let mut fields = repaid_loan("Auto");
+        if let Some(terms) = fields.loan.as_mut() {
+            terms.duration_months = 60;
+            terms.monthly_insurance = None;
+        }
+
+        let updated = repo
+            .update(auto.id, user_id, &fields)
+            .await
+            .unwrap()
+            .unwrap();
+
+        assert_eq!(updated.fields, fields);
     }
 
     #[sqlx::test(migrations = "./migrations")]

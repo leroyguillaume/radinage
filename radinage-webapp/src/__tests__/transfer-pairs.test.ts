@@ -13,6 +13,7 @@ function account(id: string, receivesOperations: boolean): AccountResponse {
 		balance: null,
 		currentBalance: null,
 		transferredInto: false,
+		loan: null,
 		createdAt: "2026-01-01T00:00:00Z",
 	};
 }

@@ -1,3 +1,4 @@
+use super::loan::LoanTerms;
 use chrono::{DateTime, NaiveDate, Utc};
 use rust_decimal::Decimal;
 use schemars::JsonSchema;
@@ -5,13 +6,14 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 string_enum! {
-    /// What an account is for: day-to-day money, or money set aside.
+    /// What an account is for: day-to-day money, money set aside, or money owed.
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
     #[schemars(transform = crate::schema::flatten_string_enum)]
     #[serde(rename_all = "camelCase")]
     pub enum AccountKind ("account kind") {
         Checking => "checking",
         Savings => "savings",
+        Loan => "loan",
     }
 }
 
@@ -22,6 +24,8 @@ pub struct AccountFields {
     pub kind: AccountKind,
     /// Whether the user imports the account's statements; only a checking account can be.
     pub imported: bool,
+    /// The terms of a loan account, from which its balance follows; set on loans only.
+    pub loan: Option<LoanTerms>,
 }
 
 impl AccountFields {
@@ -66,7 +70,8 @@ pub struct Account {
     /// account receives operations, ignored ones included since they still moved the money.
     /// On a savings account, the non-ignored amounts dated after it that are linked to its
     /// savings budgets, sign flipped: they left the account they are on to land here.
-    /// `None` without a balance.
+    /// On a loan, the capital its installments repaid after it, from the loan's starting
+    /// balance when none is read. `None` without a balance on any other account.
     pub current_balance: Option<Decimal>,
     /// Whether operations of other accounts are transfers with this one.
     pub transferred_into: bool,
@@ -82,6 +87,7 @@ mod tests {
             name: "Main".to_string(),
             kind,
             imported,
+            loan: None,
         }
     }
 
@@ -102,5 +108,6 @@ mod tests {
         assert!(fields(AccountKind::Checking, true).receives_operations());
         assert!(!fields(AccountKind::Checking, false).receives_operations());
         assert!(!fields(AccountKind::Savings, false).receives_operations());
+        assert!(!fields(AccountKind::Loan, false).receives_operations());
     }
 }

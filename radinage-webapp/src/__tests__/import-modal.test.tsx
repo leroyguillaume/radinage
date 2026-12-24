@@ -53,6 +53,7 @@ const account: AccountResponse = {
 	balance: null,
 	currentBalance: null,
 	transferredInto: false,
+	loan: null,
 	createdAt: "2026-01-01T10:00:00Z",
 };
 

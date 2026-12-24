@@ -14,7 +14,7 @@ use crate::{
     },
     error::{AppError, AppResult},
     handlers::{
-        accounts::AccountRequest,
+        accounts::{AccountRequest, LoanRequest},
         categories::CategoryRequest,
         ignore_rules::{IgnoreRuleRequest, MAX_VALUE_LEN},
         import_profiles::ImportProfileRequest,
@@ -268,6 +268,10 @@ pub struct ExportAccount {
     /// Balances read on the account, most recent first.
     #[serde(default)]
     pub balances: Vec<ExportAccountBalance>,
+    /// The terms of a loan account; absent from other accounts and from exports made before
+    /// loans existed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub loan: Option<LoanRequest>,
 }
 
 /// A balance read on an account, inside an export payload.
@@ -461,6 +465,7 @@ pub async fn export_data<
             kind: account.fields.kind,
             imported: account.fields.imported,
             balances: balances.into_iter().map(|e| e.balance.into()).collect(),
+            loan: account.fields.loan.map(Into::into),
         });
     }
     let categories = state.category_repo.list(user_id).await?;
@@ -537,6 +542,7 @@ pub async fn import_data<
                 name: a.name.clone(),
                 kind: a.kind,
                 imported: a.imported,
+                loan: a.loan.clone(),
             };
             AccountFields::try_from(request)
                 .map(|fields| {
@@ -1010,6 +1016,7 @@ async fn import_accounts(
                     name: DEFAULT_ACCOUNT_NAME.to_string(),
                     kind: AccountKind::Checking,
                     imported: true,
+                    loan: None,
                 };
                 imported.created += 1;
                 (repo.create(user_id, &fields).await?.id, false)
@@ -2779,6 +2786,7 @@ mod tests {
                 name: name.to_string(),
                 kind,
                 imported: false,
+                loan: None,
             },
             ..main_account(Uuid::new_v4(), user_id)
         };

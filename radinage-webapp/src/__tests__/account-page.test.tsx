@@ -55,6 +55,7 @@ const pea: AccountResponse = {
 	balance: { id: "r3", amount: "8742.30", date: lastRead },
 	currentBalance: "8942.30",
 	transferredInto: false,
+	loan: null,
 	createdAt: "2026-01-01T10:00:00Z",
 };
 
@@ -306,6 +307,7 @@ describe("transfers", () => {
 		balance: { id: "b0", amount: "1840.10", date: lastRead },
 		currentBalance: "1540.10",
 		transferredInto: false,
+		loan: null,
 		createdAt: "2026-01-01T10:00:00Z",
 	};
 	const livret: AccountResponse = {
@@ -317,6 +319,7 @@ describe("transfers", () => {
 		balance: { id: "l0", amount: "11520.00", date: lastRead },
 		currentBalance: "11820.00",
 		transferredInto: true,
+		loan: null,
 		createdAt: "2026-01-01T10:00:00Z",
 	};
 	const joint: AccountResponse = {

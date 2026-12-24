@@ -995,6 +995,7 @@ mod tests {
                     name: "Livret A".to_string(),
                     kind,
                     imported: false,
+                    loan: None,
                 },
                 ..main_account(id, user_id)
             };

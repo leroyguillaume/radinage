@@ -699,6 +699,7 @@ mod tests {
             name: name.to_string(),
             kind: AccountKind::Savings,
             imported: false,
+            loan: None,
         };
         let livret = accounts
             .create(user_id, &savings("Livret A"))

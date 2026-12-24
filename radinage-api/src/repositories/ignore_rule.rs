@@ -196,6 +196,7 @@ mod tests {
             name: "Main".to_string(),
             kind: AccountKind::Checking,
             imported: true,
+            loan: None,
         };
         PgAccountRepository::new(pool.clone())
             .create(user_id, &fields)

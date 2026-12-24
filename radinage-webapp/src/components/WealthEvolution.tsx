@@ -49,7 +49,7 @@ interface WealthEvolutionProps {
 	toMonth: number;
 }
 
-/** The balance of every account with one, stacked month by month over a range. */
+/** The balance of every account with one but the loans, stacked month by month over a range. */
 export function WealthEvolution({
 	fromYear,
 	fromMonth,
@@ -59,7 +59,9 @@ export function WealthEvolution({
 	const { t, i18n } = useTranslation();
 	const [today] = useState(() => new Date());
 	const [hidden, setHidden] = useState<string[]>([]);
-	const accounts = (useAccounts().data ?? []).filter((a) => a.balance !== null);
+	const accounts = (useAccounts().data ?? []).filter(
+		(a) => a.kind !== "loan" && a.balance !== null,
+	);
 	const budgets = useBudgets().data ?? [];
 	const from = `${fromYear}-${String(fromMonth).padStart(2, "0")}-01`;
 	const histories = useBalanceHistories(

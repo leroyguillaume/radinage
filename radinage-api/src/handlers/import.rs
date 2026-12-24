@@ -1336,6 +1336,7 @@ mod tests {
                         name: "Livret A".to_string(),
                         kind: AccountKind::Savings,
                         imported: false,
+                        loan: None,
                     },
                     balance: None,
                     current_balance: None,

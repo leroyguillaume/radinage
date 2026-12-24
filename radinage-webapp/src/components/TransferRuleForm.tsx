@@ -153,7 +153,7 @@ export function TransferRuleForm({
 					label={t("transfers.rules.otherAccount")}
 					placeholder={t("transfers.accountPlaceholder")}
 					data={accounts
-						.filter((a) => a.id !== accountId)
+						.filter((a) => a.id !== accountId && a.kind !== "loan")
 						.map((a) => ({ value: a.id, label: a.name }))}
 					value={counterpart}
 					onChange={setCounterpart}

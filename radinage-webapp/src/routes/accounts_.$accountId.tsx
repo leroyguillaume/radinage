@@ -28,6 +28,7 @@ import { AnchorLink } from "@/components/AnchorLink";
 import { BalanceHistoryChart } from "@/components/BalanceHistoryChart";
 import { BalanceModal } from "@/components/BalanceModal";
 import { ImportProfilesSection } from "@/components/ImportProfilesSection";
+import { LoanOverview } from "@/components/LoanOverview";
 import { TransferRulesCard } from "@/components/TransferRulesCard";
 import {
 	type HistoryPeriod,
@@ -220,6 +221,16 @@ function AccountPage() {
 		latest && current !== null ? Number(current) - Number(latest.amount) : 0;
 	const points = historyQuery.data ?? [];
 	const stopEditing = () => setEditing({ kind: "none" });
+	const { loan } = account;
+	const recordButton = (
+		<Button
+			size="md"
+			leftSection={<IconPlus size={18} />}
+			onClick={() => setEditing({ kind: "record" })}
+		>
+			{t(loan ? "accounts.loan.record" : "accounts.detail.record")}
+		</Button>
+	);
 
 	return (
 		<div className="h-full overflow-auto">
@@ -260,6 +271,7 @@ function AccountPage() {
 				<Stack gap={4}>
 					<Text size="sm" c="dimmed">
 						{t(`accounts.kinds.${account.kind}`)}
+						{loan && ` · ${t(`accounts.loan.repayments.${loan.repayment}`)}`}
 						{estimated &&
 							savedBy.length > 0 &&
 							` · ${t("accounts.savedBy", { budgets: savedBy.join(", ") })}`}
@@ -278,6 +290,11 @@ function AccountPage() {
 								</Text>
 							)}
 							{formatAmount(current)}
+						</Text>
+					)}
+					{loan && latest === null && (
+						<Text size="sm" c="dimmed">
+							{t("accounts.loan.perSchedule")}
 						</Text>
 					)}
 					{latest && (
@@ -299,7 +316,9 @@ function AccountPage() {
 					)}
 				</Stack>
 
-				{latest === null ? (
+				{loan ? (
+					<LoanOverview account={account} loan={loan} />
+				) : latest === null ? (
 					<Text size="sm" c="dimmed">
 						{t("accounts.detail.noBalance")}
 					</Text>
@@ -352,23 +371,32 @@ function AccountPage() {
 					</Alert>
 				)}
 
-				<AccountTransfersCard
-					account={account}
-					accounts={accountsQuery.data ?? []}
-				/>
-				<TransferRulesCard
-					account={account}
-					accounts={accountsQuery.data ?? []}
-				/>
-				<ImportProfilesSection account={account} />
-
-				<Button
-					size="md"
-					leftSection={<IconPlus size={18} />}
-					onClick={() => setEditing({ kind: "record" })}
-				>
-					{t("accounts.detail.record")}
-				</Button>
+				{loan ? (
+					<Paper>
+						<Stack gap="sm">
+							<Text component="h2" fw={700} fz="md">
+								{t("accounts.loan.recalibrate")}
+							</Text>
+							<Text size="sm" c="dimmed">
+								{t("accounts.loan.recalibrateHint")}
+							</Text>
+							{recordButton}
+						</Stack>
+					</Paper>
+				) : (
+					<>
+						<AccountTransfersCard
+							account={account}
+							accounts={accountsQuery.data ?? []}
+						/>
+						<TransferRulesCard
+							account={account}
+							accounts={accountsQuery.data ?? []}
+						/>
+						<ImportProfilesSection account={account} />
+						{recordButton}
+					</>
+				)}
 
 				{readings.length > 0 && (
 					<Paper p={0} style={{ overflow: "hidden" }}>

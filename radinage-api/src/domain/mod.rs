@@ -42,6 +42,7 @@ pub mod budget;
 pub mod category;
 pub mod ignore_rule;
 pub mod import_profile;
+pub mod loan;
 pub mod operation;
 pub mod transfer;
 pub mod user;

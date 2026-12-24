@@ -4,20 +4,74 @@ import {
 	Box,
 	Button,
 	Group,
+	Progress,
 	Stack,
 	Text,
 	Tooltip,
 } from "@mantine/core";
 import { IconAlertCircle, IconPencil, IconTrash } from "@tabler/icons-react";
+import type { TFunction } from "i18next";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AnchorLink } from "@/components/AnchorLink";
 import { ApiError } from "@/lib/api";
-import { formatAmount, formatIsoDate } from "@/lib/format";
+import { formatAmount, formatIsoDate, formatMonthYear } from "@/lib/format";
 import { useDeleteAccount } from "@/lib/hooks";
+import { loanProgress } from "@/lib/loans";
 import { balanceTextColor } from "@/lib/tones";
-import type { AccountResponse } from "@/lib/types";
+import type { AccountResponse, LoanResponse } from "@/lib/types";
 import { palette } from "@/theme";
+
+function loanDetail(loan: LoanResponse, t: TFunction, locale: string): string {
+	const [year = "", month = ""] = loan.lastPaymentDate.split("-");
+	return loan.repayment === "amortizing"
+		? t("accounts.loan.rowDetail.amortizing", {
+				month: formatMonthYear(
+					{ year: Number(year), month: Number(month) },
+					locale,
+				),
+			})
+		: t("accounts.loan.rowDetail.inFine", {
+				date: formatIsoDate(loan.lastPaymentDate, locale),
+			});
+}
+
+/** How far a loan has come: its capital repaid, or its installments paid when in fine. */
+function LoanProgress({
+	loan,
+	currentBalance,
+}: {
+	loan: LoanResponse;
+	currentBalance: string | null;
+}) {
+	const { t, i18n } = useTranslation();
+	const progress = loanProgress(loan, currentBalance);
+	const label =
+		loan.repayment === "amortizing"
+			? t("accounts.loan.repaidPercent", {
+					percent: progress.toLocaleString(i18n.language, {
+						style: "percent",
+						maximumFractionDigits: 1,
+					}),
+				})
+			: t("accounts.loan.paymentsProgress", {
+					made: loan.paymentsMade,
+					total: loan.durationMonths,
+				});
+	return (
+		<Stack gap={2} mt={4} maw={280}>
+			<Progress
+				value={progress * 100}
+				color={loan.repayment === "amortizing" ? "leaf.5" : "forest.2"}
+				size="sm"
+				aria-hidden
+			/>
+			<Text size="xs" c="dimmed" className="tabular-nums">
+				{label}
+			</Text>
+		</Stack>
+	);
+}
 
 export function AccountRow({
 	account,
@@ -41,8 +95,10 @@ export function AccountRow({
 	const estimated =
 		!account.receivesOperations &&
 		(savedBy.length > 0 || account.transferredInto);
-	const detail =
-		date === null
+	const { loan } = account;
+	const detail = loan
+		? loanDetail(loan, t, i18n.language)
+		: date === null
 			? t("accounts.noBalance")
 			: t(
 					account.receivesOperations
@@ -91,7 +147,7 @@ export function AccountRow({
 			) : (
 				<Stack gap="xs">
 					<Group justify="space-between" wrap="nowrap" gap="xs">
-						<Box miw={0}>
+						<Box miw={0} style={{ flex: 1 }}>
 							<AnchorLink
 								to="/accounts/$accountId"
 								params={{ accountId: account.id }}
@@ -106,6 +162,12 @@ export function AccountRow({
 							<Text size="xs" c="dimmed">
 								{detail}
 							</Text>
+							{loan && (
+								<LoanProgress
+									loan={loan}
+									currentBalance={account.currentBalance}
+								/>
+							)}
 							{savedBy.length > 0 && (
 								<Text size="xs" c="dimmed" className="[overflow-wrap:anywhere]">
 									{t("accounts.savedBy", { budgets: savedBy.join(", ") })}
