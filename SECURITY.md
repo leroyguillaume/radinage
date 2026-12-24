@@ -3,7 +3,7 @@
 ## Reporting a vulnerability
 
 Report it privately through GitHub's
-[private vulnerability reporting](https://github.com/leroyguillaume/radinage/security/advisories/new).
+[private vulnerability reporting](https://github.com/therealm-tech/radinage/security/advisories/new).
 The report opens a draft advisory that only the maintainers and you can see.
 
 Do not open a public issue, pull request or discussion for a vulnerability:

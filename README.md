@@ -4,7 +4,7 @@
 
 # Radinage
 
-[![quality](https://github.com/leroyguillaume/radinage/actions/workflows/quality.yaml/badge.svg)](https://github.com/leroyguillaume/radinage/actions/workflows/quality.yaml) [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/leroyguillaume/radinage/badge)](https://scorecard.dev/viewer/?uri=github.com/leroyguillaume/radinage)
+[![quality](https://github.com/therealm-tech/radinage/actions/workflows/quality.yaml/badge.svg)](https://github.com/therealm-tech/radinage/actions/workflows/quality.yaml) [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/therealm-tech/radinage/badge)](https://scorecard.dev/viewer/?uri=github.com/therealm-tech/radinage)
 
 A self-hosted personal bank account tracker: import your bank statements, sort them into budgets, and see what you can still spend this year.
 
@@ -43,7 +43,7 @@ To run the services from source:
 ### Installation
 
 ```bash
-git clone https://github.com/leroyguillaume/radinage.git
+git clone https://github.com/therealm-tech/radinage.git
 ```
 
 ```bash
@@ -195,18 +195,18 @@ docker compose exec -T postgres pg_restore -U radinage -d radinage < "${TMPDIR:-
 
 ### Deployment
 
-Images are published to GHCR for `linux/amd64` and `linux/arm64`: `ghcr.io/leroyguillaume/radinage-api` and `ghcr.io/leroyguillaume/radinage-webapp`. Each image and the chart carry a provenance attestation signed by this repository's release workflow; each image also carries an attested CycloneDX SBOM, attached to its GitHub release as well. Check them with the [GitHub CLI](https://cli.github.com/) before deploying:
+Images are published to GHCR for `linux/amd64` and `linux/arm64`: `ghcr.io/therealm-tech/radinage-api` and `ghcr.io/therealm-tech/radinage-webapp`. Each image and the chart carry a provenance attestation signed by this repository's release workflow; each image also carries an attested CycloneDX SBOM, attached to its GitHub release as well. Check them with the [GitHub CLI](https://cli.github.com/) before deploying:
 
 ```bash
-gh attestation verify oci://ghcr.io/leroyguillaume/radinage-api:2.5.0 --repo leroyguillaume/radinage
+gh attestation verify oci://ghcr.io/therealm-tech/radinage-api:2.5.0 --repo therealm-tech/radinage
 ```
 
 ```bash
-gh attestation verify oci://ghcr.io/leroyguillaume/radinage-webapp:2.5.0 --repo leroyguillaume/radinage
+gh attestation verify oci://ghcr.io/therealm-tech/radinage-webapp:2.5.0 --repo therealm-tech/radinage
 ```
 
 ```bash
-gh attestation verify oci://ghcr.io/leroyguillaume/charts/radinage:1.11.0 --repo leroyguillaume/radinage
+gh attestation verify oci://ghcr.io/therealm-tech/charts/radinage:1.11.0 --repo therealm-tech/radinage
 ```
 
 The Helm chart reads the database connection string from an existing Secret, `radinage-db` with a `url` key by default:
@@ -216,7 +216,7 @@ kubectl create secret generic radinage-db --from-literal=url='postgresql://USER:
 ```
 
 ```bash
-helm install radinage oci://ghcr.io/leroyguillaume/charts/radinage --version 1.11.0 --set global.domain=radinage.example.com
+helm install radinage oci://ghcr.io/therealm-tech/charts/radinage --version 1.11.0 --set global.domain=radinage.example.com
 ```
 
 The chart can also deploy [oas2mcp](https://github.com/therealm-tech/oas2mcp), which exposes the API as an MCP server: set `oas2mcp.enabled=true` and give it an ingress through `oas2mcp.oas2mcp.ingress.*`. Its defaults assume a release named `radinage`. Separately, `apps.api.mcp.enabled=true` and `apps.api.mcp.url` turn on the API's MCP feature and tell it the server's public URL; the two settings do not depend on each other.
