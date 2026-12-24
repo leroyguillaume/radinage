@@ -233,7 +233,10 @@
 			"accountHint": "Ce qui est lié à ce budget s'ajoute au solde de ce compte depuis son dernier solde relevé.",
 			"accountEmpty": "Vous n'avez aucun compte épargne.",
 			"accountCreate": "Ajouter un compte",
-			"noAccount": "Aucun compte"
+			"noAccount": "Aucun compte",
+			"loan": "Crédit remboursé",
+			"loanHint": "Le budget suit les mensualités de ce crédit.",
+			"noLoan": "Aucun crédit"
 		},
 		"addRule": "Ajouter une règle",
 		"addPeriod": "Ajouter une période",
@@ -840,7 +843,13 @@
 			"recalibrate": "Recaler sur la banque",
 			"recalibrateHint": "Après un remboursement anticipé, ou si ta banque affiche un autre capital restant dû : relève-le, il remplace l'estimation à partir de cette date.",
 			"record": "Relever le capital restant dû",
-			"scheduleError": "Impossible de charger le tableau d'amortissement"
+			"scheduleError": "Impossible de charger le tableau d'amortissement",
+			"budget": {
+				"title": "Mensualité suivie",
+				"none": "Aucun budget ne suit cette mensualité de {{amount}}, assurance comprise : crée-le pour la voir dans ton suivi mensuel.",
+				"create": "Créer le budget",
+				"differs": "L'échéance est de {{amount}} par mois, assurance comprise."
+			}
 		}
 	},
 	"activate": {

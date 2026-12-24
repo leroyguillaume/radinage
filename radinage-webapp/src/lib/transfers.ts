@@ -26,7 +26,7 @@ export function feedersOf(
 	);
 	return {
 		budgets: budgets
-			.filter((b) => b.accountId === accountId)
+			.filter((b) => b.budgetType === "savings" && b.accountId === accountId)
 			.map((b) => b.label),
 		accounts: accounts.filter((a) => sources.has(a.id)).map((a) => a.name),
 	};

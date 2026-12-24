@@ -233,7 +233,10 @@
 			"accountHint": "What is linked to this budget adds to this account's balance since its last balance read.",
 			"accountEmpty": "You have no savings account.",
 			"accountCreate": "Add an account",
-			"noAccount": "No account"
+			"noAccount": "No account",
+			"loan": "Loan repaid",
+			"loanHint": "The budget follows this loan's installments.",
+			"noLoan": "No loan"
 		},
 		"addRule": "Add rule",
 		"addPeriod": "Add period",
@@ -840,7 +843,13 @@
 			"recalibrate": "Match the bank",
 			"recalibrateHint": "After an early repayment, or when your bank shows another capital still owed: record it, it replaces the estimate from that date.",
 			"record": "Record the capital still owed",
-			"scheduleError": "Could not load the amortization schedule"
+			"scheduleError": "Could not load the amortization schedule",
+			"budget": {
+				"title": "Installment tracking",
+				"none": "No budget follows this {{amount}} installment, insurance included: create one to see it in your monthly tracking.",
+				"create": "Create the budget",
+				"differs": "The installment is {{amount}} a month, insurance included."
+			}
 		}
 	},
 	"activate": {
