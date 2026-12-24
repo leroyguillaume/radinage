@@ -720,7 +720,7 @@ mod tests {
             .unwrap();
         assert_eq!(budget.account_id, Some(livret.id));
         assert!(
-            repo.create(user_id, &saved_into(BudgetType::Expense, livret.id))
+            repo.create(user_id, &saved_into(BudgetType::Income, livret.id))
                 .await
                 .is_err()
         );

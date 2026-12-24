@@ -14,8 +14,9 @@ use uuid::Uuid;
 /// The amounts that left the account they are on to land on account `a`, by bank date, so
 /// their sign is flipped when they are added to it: the transfers with `a`, ignored ones
 /// included since they still moved the money, and the other amounts linked to its savings
-/// budgets. An ignored operation counts towards no budget, so it saved nothing; a transfer
-/// with another account landed on that one, whatever its budget.
+/// budgets, an expense budget repaying a loan saving nothing. An ignored operation counts
+/// towards no budget, so it saved nothing; a transfer with another account landed on that
+/// one, whatever its budget.
 macro_rules! saved_amounts {
     () => {
         "SELECT o.date, o.amount FROM operations o
@@ -23,13 +24,13 @@ macro_rules! saved_amounts {
          UNION ALL
          SELECT o.date, o.amount FROM operations o
          JOIN budgets sb ON sb.id = o.budget_link_id
-         WHERE sb.account_id = a.id AND NOT o.ignored AND o.transfer_account_id IS NULL
+         WHERE sb.account_id = a.id AND sb.budget_type = 'savings' AND NOT o.ignored AND o.transfer_account_id IS NULL
            AND NOT EXISTS (SELECT 1 FROM operation_splits s WHERE s.operation_id = o.id)
          UNION ALL
          SELECT o.date, s.amount FROM operation_splits s
          JOIN operations o ON o.id = s.operation_id
          JOIN budgets sb ON sb.id = s.budget_id
-         WHERE sb.account_id = a.id AND NOT o.ignored"
+         WHERE sb.account_id = a.id AND sb.budget_type = 'savings' AND NOT o.ignored"
     };
 }
 
@@ -116,8 +117,9 @@ pub trait AccountRepository: Send + Sync + 'static {
         user_id: Uuid,
     ) -> impl std::future::Future<Output = AppResult<bool>> + Send;
 
-    /// Whether savings budgets send their money to the account.
-    fn has_savings_budgets(
+    /// Whether budgets name the account: savings budgets saving on it, or expense budgets
+    /// repaying it when it is a loan.
+    fn has_budgets(
         &self,
         id: Uuid,
         user_id: Uuid,
@@ -456,7 +458,7 @@ impl AccountRepository for PgAccountRepository {
         Ok(row.try_get("used")?)
     }
 
-    async fn has_savings_budgets(&self, id: Uuid, user_id: Uuid) -> AppResult<bool> {
+    async fn has_budgets(&self, id: Uuid, user_id: Uuid) -> AppResult<bool> {
         let row = sqlx::query(
             "SELECT EXISTS (SELECT 1 FROM budgets WHERE account_id = $1 AND user_id = $2) AS used",
         )
@@ -979,14 +981,9 @@ mod tests {
 
         assert_eq!(livret.current_balance, Some(dec!(1230)));
         assert_eq!(pel.current_balance, None);
-        assert!(repo.has_savings_budgets(livret.id, user_id).await.unwrap());
-        assert!(!repo.has_savings_budgets(perso.id, user_id).await.unwrap());
-        assert!(
-            !repo
-                .has_savings_budgets(livret.id, Uuid::new_v4())
-                .await
-                .unwrap()
-        );
+        assert!(repo.has_budgets(livret.id, user_id).await.unwrap());
+        assert!(!repo.has_budgets(perso.id, user_id).await.unwrap());
+        assert!(!repo.has_budgets(livret.id, Uuid::new_v4()).await.unwrap());
     }
 
     #[sqlx::test(migrations = "./migrations")]
