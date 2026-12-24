@@ -107,9 +107,9 @@ See the [root README](../../README.md) for what radinage is and how to deploy it
 | global.autoscaling.targetCPUUtilizationPercentage | int | `80` | Target CPU utilization percentage |
 | global.containerSecurityContext | object | `{"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]},"readOnlyRootFilesystem":true}` | Container-level security context (restricted by default) |
 | global.domain | string | `"radinage.example.com"` | Domain name used by the ingress and to derive URLs |
-| global.image | object | `{"pullPolicy":"IfNotPresent","registry":"ghcr.io/therealm-tech","tag":""}` | Container image defaults |
+| global.image | object | `{"pullPolicy":"IfNotPresent","registry":"ghcr.io/leroyguillaume","tag":""}` | Container image defaults |
 | global.image.pullPolicy | string | `"IfNotPresent"` | Image pull policy |
-| global.image.registry | string | `"ghcr.io/therealm-tech"` | Image registry |
+| global.image.registry | string | `"ghcr.io/leroyguillaume"` | Image registry |
 | global.image.tag | string | `""` | Image tag — overrides the chart `appVersion` |
 | global.imagePullSecrets | list | `[]` | Image pull secrets |
 | global.logFilter | string | `"info"` | Log level filter shared across apps (e.g. info, debug, warn) |
