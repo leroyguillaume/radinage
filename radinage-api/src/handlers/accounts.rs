@@ -1,8 +1,11 @@
 use crate::{
     AppState,
     auth::middleware::AuthUser,
-    domain::account::{
-        Account, AccountBalance, AccountFields, AccountKind, BalanceEntry, DailyMovement,
+    domain::{
+        account::{
+            Account, AccountBalance, AccountFields, AccountKind, BalanceEntry, DailyMovement,
+        },
+        loan::{Installment, LoanTerms, Repayment},
     },
     error::{AppError, AppResult},
     repositories::AccountRepository,
@@ -39,6 +42,144 @@ pub struct AccountRequest {
     /// checking account can be (default false).
     #[serde(default)]
     pub imported: bool,
+    /// The terms of the loan: required on a loan account, refused on any other.
+    #[serde(default)]
+    pub loan: Option<LoanRequest>,
+}
+
+/// What a loan was signed for: a fixed rate and monthly installments.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+#[schemars(extend("example" = serde_json::json!({
+    "principal": "250000.00",
+    "annualRate": "3.45",
+    "durationMonths": 300,
+    "firstPaymentDate": "2024-03-05",
+    "repayment": "amortizing",
+    "monthlyInsurance": "62.50"
+})))]
+pub struct LoanRequest {
+    /// Capital borrowed, positive, in cents at most.
+    #[schemars(with = "String")]
+    pub principal: Decimal,
+    /// Yearly nominal rate in percent, from 0 (included) to 100, 4 decimals at most.
+    #[schemars(with = "String")]
+    pub annual_rate: Decimal,
+    /// Number of monthly installments, 1 to 600.
+    pub duration_months: u32,
+    /// Day of the first installment; the next ones fall on the same day of each month, or on
+    /// a shorter month's last day.
+    pub first_payment_date: NaiveDate,
+    pub repayment: Repayment,
+    /// Insurance paid with each installment, on top of it, in cents at most.
+    #[serde(default)]
+    #[schemars(with = "Option<String>")]
+    pub monthly_insurance: Option<Decimal>,
+}
+
+impl From<LoanRequest> for LoanTerms {
+    fn from(body: LoanRequest) -> Self {
+        Self {
+            principal: body.principal,
+            annual_rate: body.annual_rate,
+            duration_months: body.duration_months,
+            first_payment_date: body.first_payment_date,
+            repayment: body.repayment,
+            monthly_insurance: body.monthly_insurance,
+        }
+    }
+}
+
+impl From<LoanTerms> for LoanRequest {
+    fn from(terms: LoanTerms) -> Self {
+        Self {
+            principal: terms.principal,
+            annual_rate: terms.annual_rate,
+            duration_months: terms.duration_months,
+            first_payment_date: terms.first_payment_date,
+            repayment: terms.repayment,
+            monthly_insurance: terms.monthly_insurance,
+        }
+    }
+}
+
+/// A loan's terms and where its schedule stands today.
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct LoanResponse {
+    #[schemars(with = "String")]
+    pub principal: Decimal,
+    /// Yearly nominal rate, in percent.
+    #[schemars(with = "String")]
+    pub annual_rate: Decimal,
+    pub duration_months: u32,
+    pub first_payment_date: NaiveDate,
+    pub repayment: Repayment,
+    #[schemars(with = "Option<String>")]
+    pub monthly_insurance: Option<Decimal>,
+    /// The first installment, capital and interest, insurance excluded: the same every month
+    /// of an amortizing loan but the last, the interest alone on a loan repaid in fine.
+    #[schemars(with = "String")]
+    pub monthly_payment: Decimal,
+    pub last_payment_date: NaiveDate,
+    /// Interest over the whole schedule.
+    #[schemars(with = "String")]
+    pub total_interest: Decimal,
+    /// Installments dated today or earlier.
+    pub payments_made: u32,
+    /// Interest of the installments dated today or earlier.
+    #[schemars(with = "String")]
+    pub interest_paid: Decimal,
+}
+
+impl LoanResponse {
+    fn new(terms: LoanTerms, today: NaiveDate) -> Self {
+        let installments = terms.installments();
+        let paid: Vec<&Installment> = installments.iter().filter(|i| i.date <= today).collect();
+        let first = installments[0];
+        Self {
+            monthly_payment: first.principal + first.interest,
+            last_payment_date: installments[installments.len() - 1].date,
+            total_interest: installments.iter().map(|i| i.interest).sum(),
+            payments_made: u32::try_from(paid.len()).unwrap_or(u32::MAX),
+            interest_paid: paid.iter().map(|i| i.interest).sum(),
+            principal: terms.principal,
+            annual_rate: terms.annual_rate,
+            duration_months: terms.duration_months,
+            first_payment_date: terms.first_payment_date,
+            repayment: terms.repayment,
+            monthly_insurance: terms.monthly_insurance,
+        }
+    }
+}
+
+/// One monthly installment of a loan.
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct InstallmentResponse {
+    /// 1 for the first installment.
+    pub number: u32,
+    pub date: NaiveDate,
+    /// Capital the installment repays.
+    #[schemars(with = "String")]
+    pub principal: Decimal,
+    #[schemars(with = "String")]
+    pub interest: Decimal,
+    /// Capital still owed once it is paid.
+    #[schemars(with = "String")]
+    pub remaining: Decimal,
+}
+
+impl From<Installment> for InstallmentResponse {
+    fn from(i: Installment) -> Self {
+        Self {
+            number: i.number,
+            date: i.date,
+            principal: i.principal,
+            interest: i.interest,
+            remaining: i.remaining,
+        }
+    }
 }
 
 /// A balance read on an account.
@@ -145,17 +286,21 @@ pub struct AccountResponse {
     /// dated after it, ignored ones included; on any other account, minus every amount dated
     /// after it that left another account to land here, so that 100 put aside from the
     /// checking account (-100 there) adds 100: the transfers with the account, ignored ones
-    /// included, and the other non-ignored amounts linked to its savings budgets. Null when no
-    /// balance is read.
+    /// included, and the other non-ignored amounts linked to its savings budgets. On a loan,
+    /// plus the capital its installments repaid after it, from the capital borrowed, owed,
+    /// when no balance is read. Null when no balance is read on any other account.
     #[schemars(with = "Option<String>")]
     pub current_balance: Option<Decimal>,
     /// Whether operations of other accounts are transfers with this one.
     pub transferred_into: bool,
+    /// A loan's terms and where its schedule stands; null on any other account.
+    pub loan: Option<LoanResponse>,
     pub created_at: DateTime<Utc>,
 }
 
 impl From<Account> for AccountResponse {
     fn from(a: Account) -> Self {
+        let today = chrono::Local::now().date_naive();
         Self {
             id: a.id,
             receives_operations: a.fields.receives_operations(),
@@ -165,6 +310,7 @@ impl From<Account> for AccountResponse {
             balance: a.balance.map(Into::into),
             current_balance: a.current_balance,
             transferred_into: a.transferred_into,
+            loan: a.fields.loan.map(|terms| LoanResponse::new(terms, today)),
             created_at: a.created_at,
         }
     }
@@ -180,10 +326,29 @@ impl TryFrom<AccountRequest> for AccountFields {
                 "only a checking account can be imported".to_string(),
             ));
         }
+        let loan = match (body.kind, body.loan) {
+            (AccountKind::Loan, Some(loan)) => {
+                let terms = LoanTerms::from(loan);
+                terms.validate().map_err(AppError::BadRequest)?;
+                Some(terms)
+            }
+            (AccountKind::Loan, None) => {
+                return Err(AppError::BadRequest(
+                    "a loan account needs the terms of its loan".to_string(),
+                ));
+            }
+            (_, Some(_)) => {
+                return Err(AppError::BadRequest(
+                    "only a loan account has loan terms".to_string(),
+                ));
+            }
+            (_, None) => None,
+        };
         Ok(Self {
             name,
             kind: body.kind,
             imported: body.imported,
+            loan,
         })
     }
 }
@@ -226,6 +391,25 @@ pub async fn account_receiving_operations(
             "account '{}' does not receive operations",
             account.fields.name
         ))),
+        None => Err(AppError::BadRequest(format!("unknown account {id}"))),
+    }
+}
+
+/// The user's account `id` as the other account of a transfer: `BadRequest` when it is not
+/// the user's, or is a loan, whose balance follows its schedule rather than what is moved to it.
+pub async fn transfer_counterpart(
+    repo: &impl AccountRepository,
+    id: Uuid,
+    user_id: Uuid,
+) -> AppResult<Account> {
+    match repo.find(id, user_id).await? {
+        Some(account) if account.fields.kind == AccountKind::Loan => {
+            Err(AppError::BadRequest(format!(
+                "account '{}' is a loan: no transfer is with it",
+                account.fields.name
+            )))
+        }
+        Some(account) => Ok(account),
         None => Err(AppError::BadRequest(format!("unknown account {id}"))),
     }
 }
@@ -326,20 +510,32 @@ pub async fn delete_account<U, O, B, P, C, R, A: AccountRepository>(
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// The balances of the user's account `id`, oldest first, and what it moved each day: 404
-/// when the account is not the user's.
-async fn readings_and_movements(
-    repo: &impl AccountRepository,
-    id: Uuid,
-    user_id: Uuid,
-) -> AppResult<(Vec<BalanceEntry>, Vec<DailyMovement>)> {
-    if repo.find(id, user_id).await?.is_none() {
-        return Err(AppError::NotFound);
-    }
+/// What an account's history is computed from.
+struct History {
+    /// The balances read on the account, oldest first.
+    entries: Vec<BalanceEntry>,
+    /// The readings the history starts from: the balances read, preceded on a loan by what it
+    /// was worth when taken.
+    readings: Vec<AccountBalance>,
+    movements: Vec<DailyMovement>,
+}
+
+/// The history of the user's account `id`: 404 when the account is not the user's. A loan
+/// moves by the capital its installments repay.
+async fn history(repo: &impl AccountRepository, id: Uuid, user_id: Uuid) -> AppResult<History> {
+    let account = repo.find(id, user_id).await?.ok_or(AppError::NotFound)?;
     let mut entries = repo.list_balances(id, user_id).await?;
     entries.reverse();
-    let movements = repo.daily_movements(id, user_id).await?;
-    Ok((entries, movements))
+    let read: Vec<AccountBalance> = entries.iter().map(|e| e.balance).collect();
+    let (readings, movements) = match account.fields.loan {
+        Some(terms) => (terms.readings_from_start(&read), terms.movements()),
+        None => (read, repo.daily_movements(id, user_id).await?),
+    };
+    Ok(History {
+        entries,
+        readings,
+        movements,
+    })
 }
 
 pub async fn list_balances<U, O, B, P, C, R, A: AccountRepository>(
@@ -347,14 +543,17 @@ pub async fn list_balances<U, O, B, P, C, R, A: AccountRepository>(
     auth_user: AuthUser,
     Path(id): Path<Uuid>,
 ) -> AppResult<Json<Vec<BalanceReadingResponse>>> {
-    let (entries, movements) =
-        readings_and_movements(&state.account_repo, id, auth_user.id).await?;
-    let readings: Vec<AccountBalance> = entries.iter().map(|e| e.balance).collect();
+    let History {
+        entries,
+        readings,
+        movements,
+    } = history(&state.account_repo, id, auth_user.id).await?;
     let estimated = balance_history::estimates(&readings, &movements);
+    let unread = readings.len() - entries.len();
     Ok(Json(
         entries
             .into_iter()
-            .zip(estimated)
+            .zip(estimated.into_iter().skip(unread))
             .rev()
             .map(|(entry, estimated)| BalanceReadingResponse {
                 id: entry.id,
@@ -378,11 +577,29 @@ pub async fn balance_history<U, O, B, P, C, R, A: AccountRepository>(
     if query.from.is_some_and(|from| from > to) {
         return Err(AppError::BadRequest("from is after to".to_string()));
     }
-    let (entries, movements) =
-        readings_and_movements(&state.account_repo, id, auth_user.id).await?;
-    let readings: Vec<AccountBalance> = entries.iter().map(|e| e.balance).collect();
+    let History {
+        readings,
+        movements,
+        ..
+    } = history(&state.account_repo, id, auth_user.id).await?;
     let points = balance_history::timeline(&readings, &movements, query.from, to);
     Ok(Json(points.into_iter().map(Into::into).collect()))
+}
+
+pub async fn list_installments<U, O, B, P, C, R, A: AccountRepository>(
+    State(state): State<AppState<U, O, B, P, C, R, A>>,
+    auth_user: AuthUser,
+    Path(id): Path<Uuid>,
+) -> AppResult<Json<Vec<InstallmentResponse>>> {
+    let terms = state
+        .account_repo
+        .find(id, auth_user.id)
+        .await?
+        .and_then(|a| a.fields.loan)
+        .ok_or(AppError::NotFound)?;
+    Ok(Json(
+        terms.installments().into_iter().map(Into::into).collect(),
+    ))
 }
 
 pub async fn add_balance<U, O, B, P, C, R, A: AccountRepository>(
@@ -456,6 +673,7 @@ mod tests {
                 name: "Perso".to_string(),
                 kind,
                 imported,
+                loan: None,
             },
             balance: Some(BalanceEntry {
                 id: Uuid::nil(),
@@ -994,5 +1212,229 @@ mod tests {
         }
         let unlinked = ensure_savings_account(&MockAccountRepository::new(), None, user_id).await;
         assert!(unlinked.is_ok());
+    }
+
+    fn ymd(y: i32, m: u32, d: u32) -> NaiveDate {
+        NaiveDate::from_ymd_opt(y, m, d).unwrap()
+    }
+
+    /// 1200 lent interest-free on January 1st 2020, repaid by 400 on the 1st of February to
+    /// April.
+    fn loan_terms() -> LoanTerms {
+        LoanTerms {
+            principal: dec!(1200),
+            annual_rate: Decimal::ZERO,
+            duration_months: 3,
+            first_payment_date: ymd(2020, 2, 1),
+            repayment: Repayment::Amortizing,
+            monthly_insurance: None,
+        }
+    }
+
+    fn loan_account(user_id: Uuid) -> Account {
+        let mut loan = account(user_id, AccountKind::Loan, false);
+        loan.fields.loan = Some(loan_terms());
+        loan.balance = None;
+        loan
+    }
+
+    fn finding(found: Account) -> MockAccountRepository {
+        let mut repo = MockAccountRepository::new();
+        repo.expect_find().returning(move |_, _| {
+            let found = found.clone();
+            Box::pin(async move { Ok(Some(found)) })
+        });
+        repo
+    }
+
+    fn loan_body() -> serde_json::Value {
+        serde_json::json!({
+            "name": "Auto",
+            "kind": "loan",
+            "loan": {
+                "principal": "1200",
+                "annualRate": "0",
+                "durationMonths": 3,
+                "firstPaymentDate": "2020-02-01",
+                "repayment": "amortizing"
+            }
+        })
+    }
+
+    fn amount(value: &serde_json::Value) -> Decimal {
+        value.as_str().unwrap().parse().unwrap()
+    }
+
+    #[tokio::test]
+    async fn create_stores_a_loan_and_returns_where_its_schedule_stands() {
+        let user_id = Uuid::new_v4();
+        let mut repo = MockAccountRepository::new();
+        repo.expect_count().returning(|_| Box::pin(async { Ok(0) }));
+        repo.expect_create()
+            .withf(|_, f| f.kind == AccountKind::Loan && f.loan == Some(loan_terms()))
+            .returning(|uid, _| {
+                let created = loan_account(uid);
+                Box::pin(async move { Ok(created) })
+            });
+
+        let resp = send(repo, "POST", "/accounts", Some(loan_body()), user_id).await;
+
+        assert_eq!(resp.status(), StatusCode::CREATED);
+        let json: serde_json::Value = response_json(resp).await;
+        let loan = &json["loan"];
+        assert_eq!(amount(&loan["monthlyPayment"]), dec!(400));
+        assert_eq!(loan["lastPaymentDate"], "2020-04-01");
+        assert_eq!(amount(&loan["totalInterest"]), dec!(0));
+        assert_eq!(loan["paymentsMade"], 3);
+        assert_eq!(loan["repayment"], "amortizing");
+    }
+
+    #[tokio::test]
+    async fn create_refuses_a_loan_without_terms_terms_elsewhere_and_terms_out_of_bounds() {
+        let mut out_of_bounds = loan_body();
+        out_of_bounds["loan"]["durationMonths"] = serde_json::json!(0);
+        let mut on_savings = loan_body();
+        on_savings["kind"] = serde_json::json!("savings");
+        let bodies = [
+            serde_json::json!({"name": "Auto", "kind": "loan"}),
+            on_savings,
+            out_of_bounds,
+        ];
+
+        for body in bodies {
+            let resp = send(
+                MockAccountRepository::new(),
+                "POST",
+                "/accounts",
+                Some(body.clone()),
+                Uuid::new_v4(),
+            )
+            .await;
+
+            assert_eq!(resp.status(), StatusCode::BAD_REQUEST, "{body}");
+        }
+    }
+
+    #[tokio::test]
+    async fn installments_list_the_schedule_of_a_loan() {
+        let user_id = Uuid::new_v4();
+        let loan = loan_account(user_id);
+        let id = loan.id;
+
+        let resp = send(
+            finding(loan),
+            "GET",
+            &format!("/accounts/{id}/installments"),
+            None,
+            user_id,
+        )
+        .await;
+
+        assert_eq!(resp.status(), StatusCode::OK);
+        let json: serde_json::Value = response_json(resp).await;
+        let remaining: Vec<Decimal> = json
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|i| amount(&i["remaining"]))
+            .collect();
+        assert_eq!(remaining, [dec!(800), dec!(400), dec!(0)]);
+        assert_eq!(json[2]["date"], "2020-04-01");
+    }
+
+    #[tokio::test]
+    async fn an_account_that_is_not_a_loan_has_no_installments() {
+        let user_id = Uuid::new_v4();
+        let savings = account(user_id, AccountKind::Savings, false);
+        let id = savings.id;
+
+        let resp = send(
+            finding(savings),
+            "GET",
+            &format!("/accounts/{id}/installments"),
+            None,
+            user_id,
+        )
+        .await;
+
+        assert_eq!(resp.status(), StatusCode::NOT_FOUND);
+    }
+
+    #[tokio::test]
+    async fn the_history_of_a_loan_starts_from_the_capital_borrowed_and_follows_its_schedule() {
+        let user_id = Uuid::new_v4();
+        let loan = loan_account(user_id);
+        let id = loan.id;
+        let mut repo = finding(loan);
+        repo.expect_list_balances()
+            .returning(|_, _| Box::pin(async { Ok(Vec::new()) }));
+        repo.expect_daily_movements().never();
+
+        let resp = send(
+            repo,
+            "GET",
+            &format!("/accounts/{id}/balance-history?to=2020-05-01"),
+            None,
+            user_id,
+        )
+        .await;
+
+        assert_eq!(resp.status(), StatusCode::OK);
+        let json: Vec<BalancePointResponse> = response_json(resp).await;
+        let summary: Vec<_> = json.iter().map(|p| (p.date, p.balance)).collect();
+        assert_eq!(
+            summary,
+            [
+                (ymd(2020, 1, 1), dec!(-1200)),
+                (ymd(2020, 2, 1), dec!(-800)),
+                (ymd(2020, 3, 1), dec!(-400)),
+                (ymd(2020, 4, 1), dec!(0)),
+                (ymd(2020, 5, 1), dec!(0)),
+            ]
+        );
+    }
+
+    #[tokio::test]
+    async fn a_balance_read_on_a_loan_is_estimated_from_its_schedule() {
+        let user_id = Uuid::new_v4();
+        let loan = loan_account(user_id);
+        let id = loan.id;
+        let mut repo = finding(loan);
+        repo.expect_list_balances().returning(|_, _| {
+            Box::pin(async {
+                Ok(vec![BalanceEntry {
+                    id: Uuid::nil(),
+                    balance: AccountBalance {
+                        amount: dec!(-410),
+                        date: ymd(2020, 3, 15),
+                    },
+                }])
+            })
+        });
+
+        let resp = send(
+            repo,
+            "GET",
+            &format!("/accounts/{id}/balances"),
+            None,
+            user_id,
+        )
+        .await;
+
+        assert_eq!(resp.status(), StatusCode::OK);
+        let json: serde_json::Value = response_json(resp).await;
+        assert_eq!(json.as_array().unwrap().len(), 1);
+        assert_eq!(amount(&json[0]["estimated"]), dec!(-400));
+    }
+
+    #[tokio::test]
+    async fn no_transfer_is_with_a_loan() {
+        let user_id = Uuid::new_v4();
+        let loan = loan_account(user_id);
+        let id = loan.id;
+
+        let result = transfer_counterpart(&finding(loan), id, user_id).await;
+
+        assert!(matches!(result, Err(AppError::BadRequest(_))));
     }
 }

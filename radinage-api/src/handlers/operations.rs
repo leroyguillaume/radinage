@@ -10,8 +10,10 @@ use crate::{
     },
     error::{AppError, AppResult},
     handlers::{
-        accounts::account_receiving_operations, categories::ensure_category_is_users,
-        ignore_rules::auto_ignore_operation, transfer_rules::auto_transfer_operation,
+        accounts::{account_receiving_operations, transfer_counterpart},
+        categories::ensure_category_is_users,
+        ignore_rules::auto_ignore_operation,
+        transfer_rules::auto_transfer_operation,
     },
     repositories::{
         AccountRepository, BudgetRepository, CategoryFilter, CategoryRepository,
@@ -896,17 +898,7 @@ pub async fn set_transfer<U, O: OperationRepository, B, P, C, R, A: AccountRepos
             "a transfer is with another account than the operation's".to_string(),
         ));
     }
-    if state
-        .account_repo
-        .find(body.account_id, user_id)
-        .await?
-        .is_none()
-    {
-        return Err(AppError::BadRequest(format!(
-            "unknown account {}",
-            body.account_id
-        )));
-    }
+    transfer_counterpart(&state.account_repo, body.account_id, user_id).await?;
     if let Some(counterpart_id) = body.counterpart_id {
         let fits = match state
             .operation_repo
@@ -1392,6 +1384,7 @@ mod tests {
                         name: "Compte pro".to_string(),
                         kind: AccountKind::Checking,
                         imported: false,
+                        loan: None,
                     },
                     balance: None,
                     current_balance: None,

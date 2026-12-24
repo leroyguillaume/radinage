@@ -7,7 +7,10 @@ use crate::{
         transfer::{self, TransferRule, TransferRuleFields},
     },
     error::{AppError, AppResult},
-    handlers::{accounts::account_receiving_operations, ignore_rules::MAX_VALUE_LEN},
+    handlers::{
+        accounts::{account_receiving_operations, transfer_counterpart},
+        ignore_rules::MAX_VALUE_LEN,
+    },
     repositories::{AccountRepository, OperationRepository},
 };
 use axum::{
@@ -96,12 +99,7 @@ pub async fn transfer_rule_fields(
         ));
     }
     account_receiving_operations(repo, body.account_id, user_id).await?;
-    let counterpart = repo
-        .find(body.counterpart_account_id, user_id)
-        .await?
-        .ok_or_else(|| {
-            AppError::BadRequest(format!("unknown account {}", body.counterpart_account_id))
-        })?;
+    let counterpart = transfer_counterpart(repo, body.counterpart_account_id, user_id).await?;
     let counterpart_label_pattern = match (
         counterpart.fields.receives_operations(),
         body.counterpart_label_pattern,
@@ -296,6 +294,7 @@ mod tests {
                         name: "Livret A".to_string(),
                         kind: AccountKind::Savings,
                         imported: false,
+                        loan: None,
                     },
                     ..main_account(id, user_id)
                 }),

@@ -34,7 +34,7 @@ impl TransferFlow {
         match kind {
             AccountKind::Savings if amount.is_sign_negative() => Self::ToSavings,
             AccountKind::Savings => Self::FromSavings,
-            AccountKind::Checking => Self::Internal,
+            AccountKind::Checking | AccountKind::Loan => Self::Internal,
         }
     }
 }

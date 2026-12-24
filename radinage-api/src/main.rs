@@ -406,13 +406,13 @@ where
             get_with(handlers::accounts::list_accounts, |op| {
                 op.tag("Accounts")
                     .summary("List accounts")
-                    .description("Retrieve all accounts of the authenticated user, checking accounts first, then by name, each with its most recent balance and its balance today. A user has at most MAX_ACCOUNTS_PER_USER accounts.")
+                    .description("Retrieve all accounts of the authenticated user, by kind, then by name, each with its most recent balance and its balance today, and a loan with its terms and where its schedule stands. A user has at most MAX_ACCOUNTS_PER_USER accounts.")
                     .id("listAccounts")
             })
             .post_with(handlers::accounts::create_account, |op| {
                 op.tag("Accounts")
                     .summary("Create an account")
-                    .description("Create a checking or savings account. The name is trimmed, 1 to 100 characters long and unique for the user (409 otherwise). Only a checking account can be `imported`, which makes it the account operations are recorded and imported on (400 otherwise). Returns 409 once the user has MAX_ACCOUNTS_PER_USER accounts.")
+                    .description("Create a checking, savings or loan account. The name is trimmed, 1 to 100 characters long and unique for the user (409 otherwise). Only a checking account can be `imported`, which makes it the account operations are recorded and imported on (400 otherwise). A loan account takes the `loan` terms, which any other refuses: a positive principal, a fixed annual rate from 0 to 100 %, 1 to 600 monthly installments from `firstPaymentDate`, repaid `amortizing` (constant installments) or `inFine` (interest alone, then the capital with the last one); 400 otherwise. A loan is worth minus the capital still owed: the capital borrowed one month before the first installment, then what each installment repays, from its latest balance read when one is. Returns 409 once the user has MAX_ACCOUNTS_PER_USER accounts.")
                     .id("createAccount")
                     .response::<201, Json<handlers::accounts::AccountResponse>>()
             }),
@@ -422,7 +422,7 @@ where
             put_with(handlers::accounts::update_account, |op| {
                 op.tag("Accounts")
                     .summary("Update an account")
-                    .description("Replace the name, kind and `imported` flag of an account, with the same rules as creation. An account holding operations or import profiles must stay an imported checking account, one savings budgets send their money to a savings account (409 otherwise). Returns 404 if the account does not exist or belongs to another user.")
+                    .description("Replace the name, kind, `imported` flag and loan terms of an account, with the same rules as creation. An account holding operations or import profiles must stay an imported checking account, one savings budgets send their money to a savings account (409 otherwise). Returns 404 if the account does not exist or belongs to another user.")
                     .id("updateAccount")
             })
             .delete_with(handlers::accounts::delete_account, |op| {
@@ -437,7 +437,7 @@ where
             get_with(handlers::accounts::list_balances, |op| {
                 op.tag("Accounts")
                     .summary("List the balances of an account")
-                    .description("Retrieve the balances read on an account, most recent first, each with what was `estimated` for its day: the previous balance plus what the account moved after it, its operations on an account receiving them, what its savings budgets saved on a savings account. The difference is what those movements do not explain, such as interest or market changes. Returns 404 if the account does not exist or belongs to another user.")
+                    .description("Retrieve the balances read on an account, most recent first, each with what was `estimated` for its day: the previous balance plus what the account moved after it, its operations on an account receiving them, what its savings budgets saved on a savings account, the capital its installments repaid on a loan. The difference is what those movements do not explain, such as interest or market changes. Returns 404 if the account does not exist or belongs to another user.")
                     .id("listAccountBalances")
             })
             .post_with(handlers::accounts::add_balance, |op| {
@@ -453,8 +453,17 @@ where
             get_with(handlers::accounts::balance_history, |op| {
                 op.tag("Accounts")
                     .summary("Follow the balance of an account over time")
-                    .description("The balance at the end of each day from `from` to `to` (inclusive, today by default) on which a balance was read or the account moved, plus both ends: the latest balance read on or before the day plus what the account moved after it, its operations on an account receiving them, ignored ones included, or what its savings budgets saved on a savings account. Before the first balance, the movements up to it are taken back out of it. The history starts no earlier than the first balance or movement, and is empty without a balance. A day a balance was read after an earlier one also carries what was `estimated` for it. Returns 400 when from is after to, 404 if the account does not exist or belongs to another user.")
+                    .description("The balance at the end of each day from `from` to `to` (inclusive, today by default) on which a balance was read or the account moved, plus both ends: the latest balance read on or before the day plus what the account moved after it, its operations on an account receiving them, ignored ones included, or what its savings budgets saved on a savings account, or the capital its installments repaid on a loan, which starts from the capital borrowed, owed, one month before its first installment. Before the first balance, the movements up to it are taken back out of it. The history starts no earlier than the first balance or movement, and is empty without a balance. A day a balance was read after an earlier one also carries what was `estimated` for it. Returns 400 when from is after to, 404 if the account does not exist or belongs to another user.")
                     .id("getAccountBalanceHistory")
+            }),
+        )
+        .api_route(
+            "/accounts/{id}/installments",
+            get_with(handlers::accounts::list_installments, |op| {
+                op.tag("Accounts")
+                    .summary("List the installments of a loan")
+                    .description("The schedule of a loan account, first installment first: for each monthly installment, the capital it repays, its interest (the capital still owed times the monthly rate, in cents) and the capital still owed after it, insurance excluded. An amortizing loan's installments are constant but the last, which repays what rounding left; a loan repaid in fine pays the interest alone until the last installment repays the capital. Returns 404 if the account is not a loan, does not exist or belongs to another user.")
+                    .id("listLoanInstallments")
             }),
         )
         .api_route(
@@ -1116,6 +1125,7 @@ pub(crate) mod test_util {
                 name: "Main".to_string(),
                 kind: AccountKind::Checking,
                 imported: true,
+                loan: None,
             },
             balance: None,
             current_balance: None,

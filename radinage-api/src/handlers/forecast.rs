@@ -509,6 +509,7 @@ mod tests {
                 name: format!("{kind:?}"),
                 kind,
                 imported: kind == AccountKind::Checking,
+                loan: None,
             },
             balance: Some(BalanceEntry {
                 id: Uuid::new_v4(),
