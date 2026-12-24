@@ -238,7 +238,9 @@ fn row_to_loan(row: &PgRow) -> AppResult<Option<LoanTerms>> {
     let duration_months: i32 = row.try_get("duration_months")?;
     Ok(Some(LoanTerms {
         principal,
-        annual_rate: row.try_get("annual_rate")?,
+        annual_rate: row
+            .try_get::<rust_decimal::Decimal, _>("annual_rate")?
+            .normalize(),
         duration_months: u32::try_from(duration_months)
             .map_err(|e| AppError::Internal(e.to_string()))?,
         first_payment_date: row.try_get("first_payment_date")?,
@@ -823,6 +825,18 @@ mod tests {
         let found = repo.find(created.id, user_id).await.unwrap().unwrap();
         assert_eq!(found.fields, fields);
         assert_eq!(found.current_balance, Some(dec!(0)));
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn a_loan_rate_reads_back_without_the_column_trailing_zeros(pool: PgPool) {
+        let user_id = make_user(&pool, "alice").await;
+        let repo = PgAccountRepository::new(pool);
+        let created = repo.create(user_id, &repaid_loan("Auto")).await.unwrap();
+
+        let found = repo.find(created.id, user_id).await.unwrap().unwrap();
+
+        let rate = found.fields.loan.map(|terms| terms.annual_rate.to_string());
+        assert_eq!(rate.as_deref(), Some("2.5"));
     }
 
     #[sqlx::test(migrations = "./migrations")]
