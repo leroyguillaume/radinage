@@ -74,11 +74,11 @@ FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c60
 # The base image lags behind Alpine security fixes: these upgrade the packages
 # Trivy flags, until a newer image ships them.
 # renovate: datasource=repology depName=alpine_3_25/busybox versioning=loose
-ARG BUSYBOX_VERSION=1.38.0-r9
+ARG BUSYBOX_VERSION=1.38.0-r13
 # renovate: datasource=repology depName=alpine_3_25/busybox-binsh versioning=loose
-ARG BUSYBOX_BINSH_VERSION=1.38.0-r9
+ARG BUSYBOX_BINSH_VERSION=1.38.0-r13
 # renovate: datasource=repology depName=alpine_3_25/ssl_client versioning=loose
-ARG SSL_CLIENT_VERSION=1.38.0-r9
+ARG SSL_CLIENT_VERSION=1.38.0-r13
 # renovate: datasource=repology depName=alpine_3_25/libcrypto3 versioning=loose
 ARG LIBCRYPTO3_VERSION=3.5.10-r0
 # renovate: datasource=repology depName=alpine_3_25/libssl3 versioning=loose
@@ -110,11 +110,11 @@ FROM nginx:1.31.11-alpine3.24@sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c73
 # renovate: datasource=repology depName=alpine_3_24/libxml2 versioning=loose
 ARG LIBXML2_VERSION=2.13.9-r5
 # renovate: datasource=repology depName=alpine_3_24/busybox versioning=loose
-ARG BUSYBOX_VERSION=1.37.0-r32
+ARG BUSYBOX_VERSION=1.37.0-r35
 # renovate: datasource=repology depName=alpine_3_24/busybox-binsh versioning=loose
-ARG BUSYBOX_BINSH_VERSION=1.37.0-r32
+ARG BUSYBOX_BINSH_VERSION=1.37.0-r35
 # renovate: datasource=repology depName=alpine_3_24/ssl_client versioning=loose
-ARG SSL_CLIENT_VERSION=1.37.0-r32
+ARG SSL_CLIENT_VERSION=1.37.0-r35
 # renovate: datasource=repology depName=alpine_3_24/libcrypto3 versioning=loose
 ARG LIBCRYPTO3_VERSION=3.5.10-r0
 # renovate: datasource=repology depName=alpine_3_24/libssl3 versioning=loose
