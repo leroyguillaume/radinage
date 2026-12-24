@@ -1,12 +1,15 @@
 use crate::{
     AppState,
     auth::middleware::AuthUser,
-    domain::budget::{
-        Budget, BudgetFields, BudgetKind, BudgetType, ClosedPeriod, CurrentPeriod, LabelPattern,
-        Recurrence, Rule, YearMonth,
+    domain::{
+        account::AccountKind,
+        budget::{
+            Budget, BudgetFields, BudgetKind, BudgetType, ClosedPeriod, CurrentPeriod,
+            LabelPattern, Recurrence, Rule, YearMonth,
+        },
     },
     error::{AppError, AppResult},
-    handlers::{accounts::ensure_savings_account, categories::ensure_category_is_users},
+    handlers::{accounts::ensure_account_kind, categories::ensure_category_is_users},
     repositories::{
         AccountRepository, BudgetRepository, BudgetSortField, CategoryRepository,
         ListBudgetsParams, OperationRepository, SortOrder,
@@ -43,7 +46,8 @@ pub struct BudgetResponse {
     /// Default category of the operations and split parts linked to this budget, `null` when
     /// none.
     pub category_id: Option<Uuid>,
-    /// Savings account a savings budget's money goes to, `null` when none.
+    /// Savings account a savings budget's money goes to, or loan an expense budget repays,
+    /// `null` when none.
     pub account_id: Option<Uuid>,
     /// Timestamp when the budget was created.
     pub created_at: DateTime<Utc>,
@@ -79,9 +83,10 @@ pub struct CreateBudgetRequest {
     /// budget that have none of their own; `null` (the default) for none.
     #[serde(default)]
     pub category_id: Option<Uuid>,
-    /// One of the caller's savings accounts, which a savings budget's linked amounts land on:
-    /// they add up to its current balance. Only a savings budget takes one; `null` (the
-    /// default) for none.
+    /// One of the caller's savings accounts, which a savings budget's linked amounts land on
+    /// (they add up to its current balance), or one of the caller's loans, which an expense
+    /// budget pays the installments of. An income budget takes none; `null` (the default) for
+    /// none.
     #[serde(default)]
     pub account_id: Option<Uuid>,
 }
@@ -319,7 +324,8 @@ pub async fn apply_budget<U, O: OperationRepository, B: BudgetRepository, P, C, 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 /// Check what a create or update writes: periods that do not overlap, and a category and an
-/// account of the user's, the account only on a savings budget.
+/// account of the user's, a savings account for a savings budget, a loan for an expense
+/// budget repaying it, none for an income budget.
 async fn validate_fields<U, O, B, P, C: CategoryRepository, R, A: AccountRepository>(
     state: &AppState<U, O, B, P, C, R, A>,
     fields: &BudgetFields,
@@ -329,13 +335,24 @@ async fn validate_fields<U, O, B, P, C: CategoryRepository, R, A: AccountReposit
         .kind
         .validate_no_overlap()
         .map_err(AppError::BadRequest)?;
-    if fields.account_id.is_some() && fields.budget_type != BudgetType::Savings {
-        return Err(AppError::BadRequest(
-            "only a savings budget can send its money to an account".to_string(),
-        ));
-    }
+    let account_kind = match fields.budget_type {
+        BudgetType::Savings => AccountKind::Savings,
+        BudgetType::Expense => AccountKind::Loan,
+        BudgetType::Income if fields.account_id.is_some() => {
+            return Err(AppError::BadRequest(
+                "an income budget names no account".to_string(),
+            ));
+        }
+        BudgetType::Income => AccountKind::Checking,
+    };
     ensure_category_is_users(&state.category_repo, fields.category_id, user_id).await?;
-    ensure_savings_account(&state.account_repo, fields.account_id, user_id).await
+    ensure_account_kind(
+        &state.account_repo,
+        fields.account_id,
+        user_id,
+        account_kind,
+    )
+    .await
 }
 
 /// Convert a request DTO to the domain fields it writes.
@@ -1026,6 +1043,15 @@ mod tests {
 
     #[tokio::test]
     async fn create_savings_budget_stores_its_savings_account() {
+        assert_create_stores_the_account("savings", AccountKind::Savings).await;
+    }
+
+    #[tokio::test]
+    async fn create_expense_budget_stores_the_loan_it_repays() {
+        assert_create_stores_the_account("expense", AccountKind::Loan).await;
+    }
+
+    async fn assert_create_stores_the_account(budget_type: &str, kind: AccountKind) {
         let account_id = Uuid::new_v4();
         let mut budget_repo = MockBudgetRepository::new();
         budget_repo
@@ -1046,21 +1072,24 @@ mod tests {
 
         let resp = post_savings(
             budget_repo,
-            accounts_of_kind(AccountKind::Savings),
-            savings_json("savings", account_id),
+            accounts_of_kind(kind),
+            savings_json(budget_type, account_id),
         )
         .await;
 
-        assert_eq!(resp.status(), StatusCode::CREATED);
+        assert_eq!(resp.status(), StatusCode::CREATED, "{budget_type}");
         let json: serde_json::Value = response_json(resp).await;
         assert_eq!(json["accountId"], account_id.to_string());
     }
 
     #[tokio::test]
-    async fn only_a_savings_budget_goes_to_a_savings_account() {
+    async fn a_budget_names_only_the_kind_of_account_it_goes_to() {
         for (budget_type, kind) in [
             ("expense", AccountKind::Savings),
+            ("expense", AccountKind::Checking),
             ("savings", AccountKind::Checking),
+            ("savings", AccountKind::Loan),
+            ("income", AccountKind::Loan),
         ] {
             let mut budget_repo = MockBudgetRepository::new();
             budget_repo
@@ -1075,7 +1104,11 @@ mod tests {
             )
             .await;
 
-            assert_eq!(resp.status(), StatusCode::BAD_REQUEST, "{budget_type}");
+            assert_eq!(
+                resp.status(),
+                StatusCode::BAD_REQUEST,
+                "{budget_type} {kind:?}"
+            );
         }
     }
 }

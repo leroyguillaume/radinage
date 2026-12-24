@@ -417,7 +417,7 @@ with the account, and, on a savings account, every other amount linked to one of
 its savings budgets. A savings budget may name the savings account its money
 goes to, because a budget already gathers the money put aside on one account,
 by hand or through its matching rules; the database keeps that link on savings
-budgets only, and the API on savings accounts only. An ignored transfer still
+and expense budgets only, and the API on savings accounts for a savings budget. An ignored transfer still
 counts there, since the money moved; an ignored amount linked to a budget does
 not, since it counts towards no budget and so saved nothing. A transfer
 with another account landed on that account, whatever budget it is linked to,
@@ -444,7 +444,11 @@ loan holds no operations and takes part in no transfer: an installment debits
 the checking account as an expense, and a transfer to the loan would count the
 capital repaid twice. The accounts page keeps loans out of the total it shows
 for the other accounts and sums what is owed apart; the net-worth chart leaves
-them out.
+them out. An expense budget may name the loan whose installments it pays, so
+that the loan page shows the budget that follows its installment and offers to
+create one when none does. That link is for display only: what the budget spends
+is what left the checking account, and the loan's balance still follows its
+schedule, so nothing the budget spends counts on the loan.
 
 **A transfer says where the money went.** A bank statement shows money
 leaving for, or arriving from, another account as one more operation. Counted
@@ -560,6 +564,9 @@ that defines flags, environment variables and defaults together.
   account that operations are transfers with keeps its kind.
 - **A loan account has terms and any other account has none**, checked when
   the account is written, and **no transfer or transfer rule involves a loan**.
+- **A budget names a savings account when it is a savings budget, a loan when it
+  is an expense budget, and no account when it is an income budget**; an
+  account that budgets name keeps its kind.
 - **A split operation's parts sum exactly to its amount**, share its sign and
   number at least two (`validate_splits`). While split, its amount cannot
   change, and neither auto-matching nor a manual link touches it.

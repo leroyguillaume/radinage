@@ -422,13 +422,13 @@ where
             put_with(handlers::accounts::update_account, |op| {
                 op.tag("Accounts")
                     .summary("Update an account")
-                    .description("Replace the name, kind, `imported` flag and loan terms of an account, with the same rules as creation. An account holding operations or import profiles must stay an imported checking account, one savings budgets send their money to a savings account (409 otherwise). Returns 404 if the account does not exist or belongs to another user.")
+                    .description("Replace the name, kind, `imported` flag and loan terms of an account, with the same rules as creation. An account holding operations or import profiles must stay an imported checking account, and one that budgets name or that operations are transfers with keeps its kind (409 otherwise). Returns 404 if the account does not exist or belongs to another user.")
                     .id("updateAccount")
             })
             .delete_with(handlers::accounts::delete_account, |op| {
                 op.tag("Accounts")
                     .summary("Delete an account")
-                    .description("Permanently delete an account and its balances; the savings budgets sending their money to it no longer do. Returns 409 while operations or import profiles point at it, 404 if it does not exist or belongs to another user.")
+                    .description("Permanently delete an account and its balances; the budgets naming it no longer do. Returns 409 while operations or import profiles point at it, 404 if it does not exist or belongs to another user.")
                     .id("deleteAccount")
             }),
         )
@@ -650,7 +650,7 @@ where
             .post_with(handlers::budgets::create_budget, |op| {
                 op.tag("Budgets")
                     .summary("Create a budget")
-                    .description("Create a new budget category. A budget can include matcher rules (keywords or patterns) that are used to automatically link operations when applying budget rules, a default category for the operations linked to it that have none of their own, and, for a savings budget, the savings account its money goes to. Returns 400 when `categoryId` is not one of the caller's categories, or `accountId` is set on a budget that is not a savings one or does not name one of the caller's savings accounts.")
+                    .description("Create a new budget category. A budget can include matcher rules (keywords or patterns) that are used to automatically link operations when applying budget rules, a default category for the operations linked to it that have none of their own, and an account: for a savings budget, the savings account its money goes to; for an expense budget, the loan whose installments it pays. Returns 400 when `categoryId` is not one of the caller's categories, or `accountId` is set on an income budget, or names anything but one of the caller's savings accounts for a savings budget or one of the caller's loans for an expense budget.")
                     .id("createBudget")
             }),
         )
@@ -665,7 +665,7 @@ where
             .put_with(handlers::budgets::update_budget, |op| {
                 op.tag("Budgets")
                     .summary("Update a budget")
-                    .description("Update the name, amount, matcher rules, default category or savings account of an existing budget category. Every field in the request body replaces the current value, an absent `categoryId` clearing the default category and an absent `accountId` the savings account. Returns 400 when `categoryId` is not one of the caller's categories, or `accountId` is set on a budget that is not a savings one or does not name one of the caller's savings accounts.")
+                    .description("Update the name, amount, matcher rules, default category or account of an existing budget category. Every field in the request body replaces the current value, an absent `categoryId` clearing the default category and an absent `accountId` the account. Returns 400 when `categoryId` is not one of the caller's categories, or `accountId` is set on an income budget, or names anything but one of the caller's savings accounts for a savings budget or one of the caller's loans for an expense budget.")
                     .id("updateBudget")
             })
             .delete_with(handlers::budgets::delete_budget, |op| {
@@ -911,7 +911,7 @@ where
             post_with(handlers::data::import_data, |op| {
                 op.tag("Data")
                     .summary("Import budgets and operations from a prior export")
-                    .description("Merge budgets and operations from a JSON payload previously obtained via /data/export into the authenticated user's account. Categories are deduplicated by name, budgets by label, ignore rules by pattern and amount, transfer rules by accounts and pattern, accounts by name, operations by (account, date, amount, label). Category, budget, ignore rule and transfer rule references are remapped to existing or newly-created ones. Operations that were transfers are made transfers again, paired where the export carries both sides. Returns 409, importing nothing, when the new categories would exceed MAX_CATEGORIES_PER_USER, the new ignore rules MAX_IGNORE_RULES_PER_USER or the new transfer rules MAX_TRANSFER_RULES_PER_USER. Accounts the user lacks are created with their balances, those matched by name keep theirs. A savings budget created keeps its account when that maps to a savings account of the user's, and goes without one otherwise. The operations and profiles of an export made before accounts existed go to the user's first imported checking account, or to a new one, which also gets that export's balance when it has none. Returns 400, importing nothing, when an operation or profile would land on an account that does not receive operations, 409 when the new accounts would exceed MAX_ACCOUNTS_PER_USER.")
+                    .description("Merge budgets and operations from a JSON payload previously obtained via /data/export into the authenticated user's account. Categories are deduplicated by name, budgets by label, ignore rules by pattern and amount, transfer rules by accounts and pattern, accounts by name, operations by (account, date, amount, label). Category, budget, ignore rule and transfer rule references are remapped to existing or newly-created ones. Operations that were transfers are made transfers again, paired where the export carries both sides. Returns 409, importing nothing, when the new categories would exceed MAX_CATEGORIES_PER_USER, the new ignore rules MAX_IGNORE_RULES_PER_USER or the new transfer rules MAX_TRANSFER_RULES_PER_USER. Accounts the user lacks are created with their balances, those matched by name keep theirs. A budget created keeps its account when that maps to a savings account of the user's for a savings budget, or to a loan of the user's for an expense budget, and goes without one otherwise. The operations and profiles of an export made before accounts existed go to the user's first imported checking account, or to a new one, which also gets that export's balance when it has none. Returns 400, importing nothing, when an operation or profile would land on an account that does not receive operations, 409 when the new accounts would exceed MAX_ACCOUNTS_PER_USER.")
                     .id("importData")
             }),
         )

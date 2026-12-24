@@ -38,6 +38,7 @@ import {
 	useUpdateBudget,
 } from "@/lib/hooks";
 import type {
+	AccountKind,
 	ApplyBudgetResponse,
 	BudgetResponse,
 	BudgetType,
@@ -108,7 +109,7 @@ interface BudgetForm {
 	occasionalMonth: Date;
 	rules: RuleForm[];
 	categoryId: string | null;
-	/** Kept while the type changes, sent for a savings budget only. */
+	/** Kept while the type changes, sent when it is an account of the kind the type takes. */
 	accountId: string | null;
 }
 
@@ -185,7 +186,13 @@ function formFromBudget(budget: BudgetResponse, locale: string): BudgetForm {
 	};
 }
 
-function formToPayload(form: BudgetForm) {
+/** The kind of account a budget of `budgetType` names, if any. */
+function linkedKind(budgetType: BudgetType): AccountKind | null {
+	if (budgetType === "savings") return "savings";
+	return budgetType === "expense" ? "loan" : null;
+}
+
+function formToPayload(form: BudgetForm, accountId: string | null) {
 	const common = {
 		label: form.label,
 		budgetType: form.budgetType,
@@ -194,7 +201,7 @@ function formToPayload(form: BudgetForm) {
 			matchAmount: r.matchAmount,
 		})),
 		categoryId: form.categoryId,
-		accountId: form.budgetType === "savings" ? form.accountId : null,
+		accountId,
 	};
 
 	if (form.kindType === "occasional") {
@@ -371,6 +378,7 @@ function RemoveButton({
 export interface BudgetInitialValues {
 	amount?: string;
 	label?: string;
+	accountId?: string;
 	rules?: {
 		patternType: PatternType;
 		patternValue: string;
@@ -394,10 +402,10 @@ export function BudgetModal({
 	const updateBudget = useUpdateBudget();
 	const applyBudget = useApplyBudget();
 	const categories = useCategories().data ?? [];
-	const savingsAccounts = (useAccounts().data ?? []).filter(
-		(a) => a.kind === "savings",
-	);
+	const accounts = useAccounts().data ?? [];
 	const [form, setForm] = useState<BudgetForm>(defaultForm);
+	const accountKind = linkedKind(form.budgetType);
+	const linkable = accounts.filter((a) => a.kind === accountKind);
 	const [error, setError] = useState<string | null>(null);
 	const [applyPrompt, setApplyPrompt] = useState<{
 		budgetId: string;
@@ -414,6 +422,7 @@ export function BudgetModal({
 			const base = defaultForm();
 			if (initialValues) {
 				if (initialValues.label) base.label = initialValues.label;
+				if (initialValues.accountId) base.accountId = initialValues.accountId;
 				if (initialValues.amount) {
 					base.periods = [
 						createPeriod({
@@ -512,7 +521,10 @@ export function BudgetModal({
 
 	async function handleSubmit() {
 		setError(null);
-		const payload = formToPayload(form);
+		const payload = formToPayload(
+			form,
+			linkable.some((a) => a.id === form.accountId) ? form.accountId : null,
+		);
 		try {
 			if (isEdit) {
 				await updateBudget.mutateAsync({ id: budget.id, body: payload });
@@ -639,11 +651,27 @@ export function BudgetModal({
 					]}
 				/>
 
+				{form.budgetType === "expense" && linkable.length > 0 && (
+					<Select
+						label={t("budgets.fields.loan")}
+						description={t("budgets.fields.loanHint")}
+						placeholder={t("budgets.fields.noLoan")}
+						data={linkable.map((a) => ({ value: a.id, label: a.name }))}
+						value={
+							linkable.some((a) => a.id === form.accountId)
+								? form.accountId
+								: null
+						}
+						onChange={(accountId) => update({ accountId })}
+						clearable
+					/>
+				)}
+
 				{form.budgetType === "savings" && (
 					<Select
 						label={t("budgets.fields.account")}
 						description={
-							savingsAccounts.length > 0 ? (
+							linkable.length > 0 ? (
 								t("budgets.fields.accountHint")
 							) : (
 								<>
@@ -660,10 +688,14 @@ export function BudgetModal({
 							)
 						}
 						placeholder={t("budgets.fields.noAccount")}
-						data={savingsAccounts.map((a) => ({ value: a.id, label: a.name }))}
-						value={form.accountId}
+						data={linkable.map((a) => ({ value: a.id, label: a.name }))}
+						value={
+							linkable.some((a) => a.id === form.accountId)
+								? form.accountId
+								: null
+						}
 						onChange={(accountId) => update({ accountId })}
-						disabled={savingsAccounts.length === 0}
+						disabled={linkable.length === 0}
 						clearable
 					/>
 				)}

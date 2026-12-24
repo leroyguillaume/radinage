@@ -25,6 +25,7 @@ import {
 	XAxis,
 	YAxis,
 } from "recharts";
+import { LoanBudgetCard } from "@/components/LoanBudgetCard";
 import { StatTile } from "@/components/StatTile";
 import { formatAmount, formatCompactAmount, formatIsoDate } from "@/lib/format";
 import { useLoanInstallments } from "@/lib/hooks";
@@ -297,6 +298,8 @@ export function LoanOverview({
 					})}
 				/>
 			</SimpleGrid>
+
+			<LoanBudgetCard account={account} loan={loan} />
 
 			{installmentsQuery.isError && (
 				<Alert color="tangerine" icon={<IconAlertCircle size={16} />}>

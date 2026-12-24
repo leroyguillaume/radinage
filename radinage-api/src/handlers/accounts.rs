@@ -414,21 +414,23 @@ pub async fn transfer_counterpart(
     }
 }
 
-/// Check that `id`, when given, is one of the user's savings accounts: `BadRequest` otherwise,
-/// so that a budget naming another account fails as invalid input.
-pub async fn ensure_savings_account(
+/// Check that `id`, when given, is one of the user's accounts of `kind`: `BadRequest`
+/// otherwise, so that a budget naming another account fails as invalid input.
+pub async fn ensure_account_kind(
     repo: &impl AccountRepository,
     id: Option<Uuid>,
     user_id: Uuid,
+    kind: AccountKind,
 ) -> AppResult<()> {
     let Some(id) = id else {
         return Ok(());
     };
     match repo.find(id, user_id).await? {
-        Some(account) if account.fields.kind == AccountKind::Savings => Ok(()),
+        Some(account) if account.fields.kind == kind => Ok(()),
         Some(account) => Err(AppError::BadRequest(format!(
-            "account '{}' is not a savings account",
-            account.fields.name
+            "account '{}' is not a {} account",
+            account.fields.name,
+            kind.as_str()
         ))),
         None => Err(AppError::BadRequest(format!("unknown account {id}"))),
     }
@@ -472,24 +474,19 @@ pub async fn update_account<U, O, B, P, C, R, A: AccountRepository>(
                 .to_string(),
         ));
     }
-    if fields.kind != AccountKind::Savings
-        && state
-            .account_repo
-            .has_savings_budgets(id, auth_user.id)
-            .await?
-    {
-        return Err(AppError::Conflict(
-            "savings budgets send their money to the account, so it must stay a savings account"
-                .to_string(),
-        ));
-    }
     if let Some(current) = state.account_repo.find(id, auth_user.id).await?
-        && current.transferred_into
         && current.fields.kind != fields.kind
     {
-        return Err(AppError::Conflict(
-            "operations are transfers with the account, so it must keep its kind".to_string(),
-        ));
+        if current.transferred_into {
+            return Err(AppError::Conflict(
+                "operations are transfers with the account, so it must keep its kind".to_string(),
+            ));
+        }
+        if state.account_repo.has_budgets(id, auth_user.id).await? {
+            return Err(AppError::Conflict(
+                "budgets name the account, so it must keep its kind".to_string(),
+            ));
+        }
     }
     let account = state
         .account_repo
@@ -804,13 +801,13 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn an_account_saved_into_must_stay_a_savings_account() {
+    async fn an_account_a_budget_names_keeps_its_kind() {
         let user_id = Uuid::new_v4();
         let id = Uuid::new_v4();
         let mut repo = MockAccountRepository::new();
         repo.expect_is_used()
             .returning(|_, _| Box::pin(async { Ok(false) }));
-        repo.expect_has_savings_budgets()
+        repo.expect_has_budgets()
             .withf(move |aid, uid| *aid == id && *uid == user_id)
             .returning(|_, _| Box::pin(async { Ok(true) }));
         repo.expect_find().returning(|_, uid| {
@@ -842,7 +839,7 @@ mod tests {
     #[tokio::test]
     async fn update_of_an_unknown_account_is_404() {
         let mut repo = MockAccountRepository::new();
-        repo.expect_has_savings_budgets()
+        repo.expect_has_budgets()
             .returning(|_, _| Box::pin(async { Ok(false) }));
         repo.expect_find()
             .returning(|_, _| Box::pin(async { Ok(None) }));
@@ -1190,11 +1187,12 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn only_a_savings_account_is_accepted_for_a_budget() {
+    async fn only_an_account_of_the_kind_asked_for_is_accepted() {
         let user_id = Uuid::new_v4();
         for (found, ok) in [
             (Some(account(user_id, AccountKind::Savings, false)), true),
             (Some(account(user_id, AccountKind::Checking, false)), false),
+            (Some(account(user_id, AccountKind::Loan, false)), false),
             (None, false),
         ] {
             let mut repo = MockAccountRepository::new();
@@ -1203,14 +1201,22 @@ mod tests {
                 Box::pin(async move { Ok(found) })
             });
 
-            let result = ensure_savings_account(&repo, Some(Uuid::new_v4()), user_id).await;
+            let result =
+                ensure_account_kind(&repo, Some(Uuid::new_v4()), user_id, AccountKind::Savings)
+                    .await;
 
             assert_eq!(result.is_ok(), ok);
             if !ok {
                 assert!(matches!(result, Err(AppError::BadRequest(_))));
             }
         }
-        let unlinked = ensure_savings_account(&MockAccountRepository::new(), None, user_id).await;
+        let unlinked = ensure_account_kind(
+            &MockAccountRepository::new(),
+            None,
+            user_id,
+            AccountKind::Savings,
+        )
+        .await;
         assert!(unlinked.is_ok());
     }
 

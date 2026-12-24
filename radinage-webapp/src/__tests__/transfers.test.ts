@@ -93,6 +93,17 @@ describe("budgetsForTransfer", () => {
 });
 
 describe("feeders", () => {
+	it("leaves out the expense budget repaying a loan", () => {
+		const feeders = feedersOf(
+			"immo",
+			[budget("Mensualité", "expense", "immo")],
+			[],
+			[account("immo", "loan")],
+		);
+
+		expect(feeders).toEqual({ budgets: [], accounts: [] });
+	});
+
 	it("names the savings budgets, then the accounts transferring by rule", () => {
 		const rule: TransferRuleResponse = {
 			id: "r1",

@@ -816,6 +816,7 @@ describe("BudgetModal", () => {
 	const accounts = [
 		account("a1", "Compte courant", "checking"),
 		account("a2", "Livret A", "savings"),
+		account("a3", "Prêt immo", "loan"),
 	];
 
 	it("offers the savings accounts to a savings budget only", async () => {
@@ -870,6 +871,46 @@ describe("BudgetModal", () => {
 			screen.getByRole("combobox", { name: "Compte épargne" }),
 		).toHaveValue("Livret A");
 		await selectMantineOption("Type", "Dépense");
+		fireEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+
+		await waitFor(() => expect(apiFetchMock).toHaveBeenCalled());
+		const callBody = JSON.parse(apiFetchMock.mock.calls[0][1]?.body as string);
+		expect(callBody.accountId).toBeNull();
+	});
+
+	it("sends the loan an expense budget repays", async () => {
+		apiFetchMock.mockResolvedValueOnce(makeRecurringBudget("monthly"));
+		renderModal(null, vi.fn(), [], accounts);
+		const user = userEvent.setup();
+
+		await user.type(screen.getByLabelText("Libellé *"), "Prêt immo");
+		await user.type(screen.getByLabelText("Montant *"), "-1307,37");
+		await selectMantineOption("Crédit remboursé", "Prêt immo");
+		fireEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+
+		await waitFor(() => expect(apiFetchMock).toHaveBeenCalled());
+		const callBody = JSON.parse(apiFetchMock.mock.calls[0][1]?.body as string);
+		expect(callBody.accountId).toBe("a3");
+	});
+
+	it("offers no loan to pick when there is none", () => {
+		renderModal(null, vi.fn(), [], accounts.slice(0, 2));
+
+		expect(
+			screen.queryByRole("combobox", { name: "Crédit remboursé" }),
+		).not.toBeInTheDocument();
+	});
+
+	it("drops the loan once the budget is a savings one", async () => {
+		apiFetchMock.mockResolvedValueOnce(makeRecurringBudget("monthly"));
+		renderModal(
+			{ ...makeRecurringBudget("monthly"), accountId: "a3" },
+			vi.fn(),
+			[],
+			accounts,
+		);
+
+		await selectMantineOption("Type", "Épargne");
 		fireEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
 
 		await waitFor(() => expect(apiFetchMock).toHaveBeenCalled());

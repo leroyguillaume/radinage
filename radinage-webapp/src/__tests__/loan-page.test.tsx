@@ -9,12 +9,12 @@ import {
 	Outlet,
 	RouterProvider,
 } from "@tanstack/react-router";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import dayjs from "dayjs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { i18n } from "@/i18n";
-import type { AccountResponse, Installment } from "@/lib/types";
+import type { AccountResponse, BudgetResponse, Installment } from "@/lib/types";
 import { theme } from "@/theme";
 
 vi.mock("@/lib/api", () => ({
@@ -74,10 +74,30 @@ function loanAccount(repayment: "amortizing" | "inFine"): AccountResponse {
 	};
 }
 
-function mockApi(account: AccountResponse) {
-	apiFetchMock.mockImplementation((path: string) => {
+function installmentBudget(amount: string): BudgetResponse {
+	return {
+		id: "b1",
+		label: "Mensualité auto",
+		budgetType: "expense",
+		kind: {
+			type: "recurring",
+			recurrence: "monthly",
+			closedPeriods: [],
+			currentPeriod: { start: { year: 2026, month: 1 }, end: null, amount },
+		},
+		rules: [],
+		categoryId: null,
+		accountId: "auto",
+		createdAt: "2026-01-01T10:00:00Z",
+	};
+}
+
+function mockApi(account: AccountResponse, budgets: BudgetResponse[] = []) {
+	apiFetchMock.mockImplementation((path: string, init?: RequestInit) => {
+		if (init?.method) return Promise.resolve(installmentBudget("-1012.00"));
 		if (path === "/accounts") return Promise.resolve([account]);
-		if (path.startsWith("/budgets")) return Promise.resolve([]);
+		if (path.startsWith("/budgets")) return Promise.resolve(budgets);
+		if (path === "/categories") return Promise.resolve([]);
 		if (path === "/accounts/auto/balances") return Promise.resolve([]);
 		if (path.startsWith("/accounts/auto/balance-history")) {
 			return Promise.resolve([]);
@@ -201,5 +221,59 @@ describe("loan page", () => {
 			}),
 		).toBeInTheDocument();
 		expect(screen.queryByText(/Virements/)).not.toBeInTheDocument();
+	});
+
+	it("offers to create the budget following the installment", async () => {
+		mockApi(loanAccount("amortizing"));
+		await renderPage();
+		const user = userEvent.setup();
+
+		await user.click(
+			await screen.findByRole("button", { name: "Créer le budget" }),
+		);
+		await user.click(
+			within(await screen.findByRole("dialog")).getByRole("button", {
+				name: "Enregistrer",
+			}),
+		);
+
+		await waitFor(() => {
+			const write = apiFetchMock.mock.calls.find(([, init]) => init?.method);
+			expect(JSON.parse(String(write?.[1]?.body))).toMatchObject({
+				label: "Prêt auto",
+				budgetType: "expense",
+				accountId: "auto",
+				kind: {
+					type: "recurring",
+					recurrence: "monthly",
+					currentPeriod: { amount: "-1012.00" },
+				},
+			});
+		});
+	});
+
+	it("shows the budget following the installment", async () => {
+		mockApi(loanAccount("amortizing"), [installmentBudget("-1012.00")]);
+
+		await renderPage();
+
+		expect(
+			await screen.findByRole("link", { name: "Mensualité auto" }),
+		).toBeInTheDocument();
+		expect(screen.queryByText(/L'échéance est de/)).not.toBeInTheDocument();
+	});
+
+	it("warns when the budget expects another amount than the installment", async () => {
+		mockApi(loanAccount("amortizing"), [installmentBudget("-1000.00")]);
+
+		await renderPage();
+
+		expect(
+			await screen.findByText(
+				normalised(
+					"L'échéance est de 1 012,00 € par mois, assurance comprise.",
+				),
+			),
+		).toBeInTheDocument();
 	});
 });

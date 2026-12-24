@@ -49,8 +49,8 @@ pub struct ExportBudget {
     /// Absent from exports made before categories existed.
     #[serde(default)]
     pub category_id: Option<Uuid>,
-    /// Payload account a savings budget's money goes to; absent from exports made before
-    /// budgets could have one.
+    /// Payload account a savings budget saves on or a loan an expense budget repays; absent
+    /// from exports made before budgets could have one.
     #[serde(default)]
     pub account_id: Option<Uuid>,
     pub created_at: DateTime<Utc>,
@@ -686,9 +686,7 @@ pub async fn import_data<
             kind: b.kind.clone(),
             rules: b.rules.clone(),
             category_id: remap_category(b.category_id),
-            account_id: imported
-                .savings_account_for(b.account_id)
-                .filter(|_| b.budget_type == BudgetType::Savings),
+            account_id: imported.budget_account_for(b.account_id, b.budget_type),
         };
         let created = state.budget_repo.create(user_id, &fields).await?;
         budget_id_map.insert(b.id, created.id);
@@ -863,8 +861,8 @@ struct ImportedAccounts {
     ids: HashMap<Uuid, Uuid>,
     /// Account taking what names no payload account; `None` when nothing does.
     default: Option<Uuid>,
-    /// The user's savings accounts among those `ids` maps to.
-    savings: HashSet<Uuid>,
+    /// The kind of each of the user's accounts.
+    kinds: HashMap<Uuid, AccountKind>,
     /// Accounts created, the default one included.
     created: usize,
     /// Payload accounts mapped to an account the user already had.
@@ -880,11 +878,17 @@ impl ImportedAccounts {
             .ok_or_else(|| AppError::Internal("no account resolved for an import".to_string()))
     }
 
-    /// The user's account a budget naming the payload account `id` sends its money to: none
-    /// when it maps to an account that is not a savings one, the user's by that name deciding.
-    fn savings_account_for(&self, id: Option<Uuid>) -> Option<Uuid> {
+    /// The user's account a budget of `budget_type` naming the payload account `id` goes to:
+    /// none unless it maps to a savings account for a savings budget, or to a loan for an
+    /// expense budget, the user's account by that name deciding.
+    fn budget_account_for(&self, id: Option<Uuid>, budget_type: BudgetType) -> Option<Uuid> {
+        let kind = match budget_type {
+            BudgetType::Savings => AccountKind::Savings,
+            BudgetType::Expense => AccountKind::Loan,
+            BudgetType::Income => return None,
+        };
         id.and_then(|id| self.ids.get(&id).copied())
-            .filter(|id| self.savings.contains(id))
+            .filter(|id| self.kinds.get(id) == Some(&kind))
     }
 }
 
@@ -976,11 +980,7 @@ async fn import_accounts(
     let mut imported = ImportedAccounts {
         ids: HashMap::new(),
         default: None,
-        savings: existing
-            .iter()
-            .filter(|a| a.fields.kind == AccountKind::Savings)
-            .map(|a| a.id)
-            .collect(),
+        kinds: existing.iter().map(|a| (a.id, a.fields.kind)).collect(),
         created: 0,
         skipped: 0,
         balances: 0,
@@ -997,9 +997,7 @@ async fn import_accounts(
                     repo.add_balance(created.id, user_id, *balance).await?;
                     imported.balances += 1;
                 }
-                if created.fields.kind == AccountKind::Savings {
-                    imported.savings.insert(created.id);
-                }
+                imported.kinds.insert(created.id, created.fields.kind);
                 by_name.insert(created.fields.name, created.id);
                 imported.created += 1;
                 created.id
@@ -2779,7 +2777,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn import_sends_savings_budgets_to_the_savings_account_they_map_to() {
+    async fn import_sends_budgets_to_the_account_of_their_kind_they_map_to() {
         let user_id = Uuid::new_v4();
         let account = |name: &str, kind| Account {
             fields: AccountFields {
@@ -2792,7 +2790,10 @@ mod tests {
         };
         let livret = account("Livret", AccountKind::Savings);
         let livret_id = livret.id;
-        let account_repo = accounts_listing(vec![livret, account("Joint", AccountKind::Checking)]);
+        let auto = account("Auto", AccountKind::Loan);
+        let auto_id = auto.id;
+        let account_repo =
+            accounts_listing(vec![livret, account("Joint", AccountKind::Checking), auto]);
         let mut budget_repo = MockBudgetRepository::new();
         budget_repo
             .expect_list_all_for_user()
@@ -2803,10 +2804,11 @@ mod tests {
                 f.account_id
                     == match f.label.as_str() {
                         "To livret" => Some(livret_id),
+                        "Auto installment" => Some(auto_id),
                         _ => None,
                     }
             })
-            .times(3)
+            .times(5)
             .returning(|user_id, f| {
                 let created = Budget {
                     id: Uuid::new_v4(),
@@ -2841,12 +2843,18 @@ mod tests {
         let body = serde_json::json!({"version": 1,
             "accounts": [
                 {"id": Uuid::from_u128(1), "name": "Livret", "kind": "savings", "balances": []},
-                {"id": Uuid::from_u128(2), "name": "Joint", "kind": "savings", "balances": []}],
+                {"id": Uuid::from_u128(2), "name": "Joint", "kind": "savings", "balances": []},
+                {"id": Uuid::from_u128(3), "name": "Auto", "kind": "loan", "balances": [],
+                 "loan": {"principal": "12000.00", "annualRate": "2.5", "durationMonths": 48,
+                          "firstPaymentDate": "2025-01-10", "repayment": "amortizing",
+                          "monthlyInsurance": null}}],
             "budgets": [
                 budget(11, "To livret", "savings", 1),
                 // The user's account by that name is not a savings one.
                 budget(12, "To joint", "savings", 2),
-                budget(13, "Expense", "expense", 1)],
+                budget(13, "Expense", "expense", 1),
+                budget(14, "Auto installment", "expense", 3),
+                budget(15, "Income", "income", 3)],
             "operations": []});
 
         let resp = post_import(app, user_id, &body.to_string()).await;
