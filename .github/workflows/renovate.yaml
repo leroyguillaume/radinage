@@ -29,6 +29,11 @@ jobs:
     name: renovate
     runs-on: ubuntu-26.04
     steps:
+      - name: check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
       - name: run Renovate
         uses: renovatebot/github-action@0f8f1d776438c9c3eac685549bef128e74fc332d # v48.0.2
         env:
@@ -39,3 +44,5 @@ jobs:
           LOG_LEVEL: ${{ inputs.logLevel || 'info' }}
         with:
           token: ${{ secrets.RENOVATE_TOKEN }}
+          docker-cmd-file: .github/renovate-entrypoint.sh
+          docker-volumes: /tmp:/tmp;${{ github.workspace }}/mise.toml:/renovate-entrypoint/mise.toml:ro
