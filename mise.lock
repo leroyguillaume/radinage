@@ -257,10 +257,10 @@ url = "https://github.com/pre-commit/pre-commit/releases/download/v4.7.0/pre-com
 url_api = "https://api.github.com/repos/pre-commit/pre-commit/releases/assets/637459099"
 
 [[tools."pypi:sqlfluff"]]
-version = "4.6.0"
+version = "4.6.1"
 backend = "pypi:sqlfluff"
-specifiers = ["4.6.0"]
-uv = { path = ".mise/locks/pypi-sqlfluff/4.6.0", digest = "sha256:2ce348d9d8890619c37233fb149bf846da60ae1eb548963de515c950c71537a1" }
+specifiers = ["4.6.1"]
+uv = { path = ".mise/locks/pypi-sqlfluff/4.6.1", digest = "sha256:e1f0a6e5a28d562ffa543d062249749514e8cbdfda41e595bec68fad22e5bdd7" }
 
 [[tools.python]]
 version = "3.15.3"
