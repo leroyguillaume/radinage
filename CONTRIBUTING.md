@@ -1,6 +1,6 @@
 # Contributing
 
-Bugs and ideas go to [GitHub issues](https://github.com/therealm-tech/radinage/issues); vulnerabilities go through [SECURITY.md](SECURITY.md), never a public issue. Code goes through pull requests against `main`. In short: `mise install`, `task setup`, keep `task lint` and `task test` green, and open a labelled PR.
+Bugs and ideas go to [GitHub issues](https://github.com/leroyguillaume/radinage/issues); vulnerabilities go through [SECURITY.md](SECURITY.md), never a public issue. Code goes through pull requests against `main`. In short: `mise install`, `task setup`, keep `task lint` and `task test` green, and open a labelled PR.
 
 How to run the project itself is in [README.md](README.md#getting-started).
 

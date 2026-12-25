@@ -270,7 +270,7 @@
         "major"
       ],
       "prBodyNotes": [
-        "Existing Compose volumes hold the previous major's data: the new image refuses to start on it until it is carried over as [Upgrading PostgreSQL](https://github.com/therealm-tech/radinage/blob/main/README.md#upgrading-postgresql) describes."
+        "Existing Compose volumes hold the previous major's data: the new image refuses to start on it until it is carried over as [Upgrading PostgreSQL](https://github.com/leroyguillaume/radinage/blob/main/README.md#upgrading-postgresql) describes."
       ]
     },
     {

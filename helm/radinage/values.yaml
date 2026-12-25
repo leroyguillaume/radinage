@@ -11,7 +11,7 @@ global:
   # -- (object) Container image defaults
   image:
     # -- (string) Image registry
-    registry: ghcr.io/therealm-tech
+    registry: ghcr.io/leroyguillaume
     # -- (string) Image pull policy
     pullPolicy: IfNotPresent
     # -- (string) Image tag — overrides the chart `appVersion`
