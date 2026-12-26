@@ -40,7 +40,7 @@ repos:
         exclude: ^helm/radinage/templates/
 
   - repo: https://github.com/renovatebot/pre-commit-hooks
-    rev: 44d4ff6c62722fd8f9e8b2b94e4cb57e5090e4ac  # frozen: 45.51.4
+    rev: 846e8e26f3a587dd6f3346811d9f5139908e09c0  # frozen: 45.54.2
     hooks:
       - id: renovate-config-validator
         args:
