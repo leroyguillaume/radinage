@@ -17,7 +17,7 @@ ARG CARGO_CHEF_VERSION
 ARG CARGO_AUDITABLE_VERSION
 
 # renovate: datasource=repology depName=alpine_3_25/musl-dev versioning=loose
-ARG MUSL_DEV_VERSION=1.2.6-r7
+ARG MUSL_DEV_VERSION=1.2.6-r9
 # renovate: datasource=repology depName=alpine_3_25/openssl-dev versioning=loose
 ARG OPENSSL_DEV_VERSION=3.5.10-r0
 # renovate: datasource=repology depName=alpine_3_25/openssl-libs-static versioning=loose
